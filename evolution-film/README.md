@@ -12,7 +12,7 @@ Everything is computed. No footage and no AI image or video generator was used.
 | --- | --- | --- |
 | s01 | Earth from space, zoom to an atoll in the Pacific | `earth.py`, `veil.py` (real satellite imagery) |
 | s02 | Out of the cloud, through the surface, into the deep | `dive.py`, `sea.py`, `sea.ispc`, `waves.py` |
-| s04 | First cells, division, embryo, swimming larva | `cells_final.py`, `cells_b.py`, `cell.ispc` |
+| s04 | First cells, division, embryo, swimming larva | `cells_final.py`, `cells_b.py`, `cell.ispc`; from the first division on `cells_c.py`, `cell_c.ispc`; floating specks fade in and out with `dustfix.py` |
 | s05 | Jellyfish | `jelly.py`, `jelly.ispc` |
 | s06 | Devonian sea floor: trilobites, sea lilies, ammonoids, a giant shark | `reefshot.py`, `critters.py`, `reef_finish.py` |
 | s07 | Tiktaalik leaves the water | `tetra.py`, `dayfin.py` |
@@ -32,7 +32,8 @@ Everything is computed. No footage and no AI image or video generator was used.
 - Animals, plants and people are path traced with Blender Cycles at 12 fps. Each frame also stores
   how far every point moves, so noise can be averaged along the motion and the frames in between can be computed
   (`interp.py`, `warp.py`). Moments that move too fast for that are rendered as true half-steps
-  (`halflist.py` finds them, `halfstep.sh` renders them).
+  (`halflist.py` finds them, `halfstep.sh` renders them). `ragged.py` finds computed frames whose edges came out
+  rougher than those of their neighbours; `patch.py` puts true half-steps in their place afterwards.
 - Fire and smoke come from a 3D gas simulation. The light they throw is rendered separately per source,
   so it can flicker at the full frame rate.
 - The soundtrack is synthesized from scratch.

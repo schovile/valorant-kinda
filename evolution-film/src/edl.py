@@ -3,7 +3,7 @@ FPS=24
 #      name   parts [(file, first, last)]                               transition into the next shot
 SHOTS=[('s01',[('s01.mkv',0,456),('s01b.mkv',0,86)],                    ('veil',0)),
        ('s02',[('s02.mkv',0,384)],                                      ('dissolve',34)),
-       ('s04',[('s04.mkv',0,180),('s04b.mkv',0,180)],                   ('dissolve',32)),
+       ('s04',[('s04d0.mkv',0,100),('s04d1.mkv',0,140),('s04d2.mkv',0,120)],('dissolve',32)),
        ('s05',[('s05.mkv',0,192)],                                      ('dissolve',26)),
        ('s06',[('s06.mkv',0,171)],                                      ('black',20)),
        ('s07',[('s07.mkv',0,123)],                                      ('dissolve',22)),

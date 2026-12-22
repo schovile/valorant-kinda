@@ -8,12 +8,22 @@ from scipy.ndimage import map_coordinates
 import oidn
 D=os.path.dirname(os.path.abspath(__file__))+'/'; LK=threading.Lock(); sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1)); n_=lambda v:np.array(v,float)/np.linalg.norm(v)
 FISH_SUN=n_([.50,.80,.27]); from shots_np import REX_SUN,HERD_SUN,HERD_BASE,HERD_GLOW
-from scipy.ndimage import median_filter, uniform_filter
-import finish as _F
+from scipy.ndimage import median_filter, uniform_filter, maximum_filter, minimum_filter
+import finish as _F, warp as _W
 _read0=_F.read
 def water_read(path):
     """depth behind a see-through water surface is unusable: take it from the plane z=0 there"""
     L,j=_read0(path); d,o=dirs(j); z=L['Depth'][...,0]; oz=np.array(j['mw'])[2,3]; dz=d[...,2]; tp=np.where(dz<-1e-4,oz/np.maximum(-dz,1e-4),1e4); bad=(z<.30)|(z>tp*1.03); zc=np.where(bad,tp,z); med=median_filter(zc,7); wat=uniform_filter(bad.astype('f4'),9)>.12; an=(np.abs(L['mvp'][...,:3]).max(-1)>1e-5)&~bad; rel=np.abs(zc-med)/med; q=np.where(wat&~an,np.where(np.abs(med-tp)<.12*tp,tp,med),np.where((rel>.10)&(uniform_filter((rel>.10).astype('f4'),5)<.35),med,zc)); q=np.minimum(q,MISTD); L['Depth']=q[...,None].astype('f4'); L['Mist']=np.sqrt(q/MISTD)[...,None].astype('f4'); return L,j
+def pond_fields(L,j,close=11,med=5):
+    """warp.fields for the pond: specks of wrong depth in the still water go, and every soft edge belongs to its surface over the full width of the blur"""
+    fo,ap=j['fo'],j['ap']; z=np.minimum(np.ascontiguousarray(L['Depth'][...,0],'f4'),2000.); h,w=z.shape; f=w/2/(j['sensor']/2/j['lens']); an=sum(np.abs(L[k][...,:3]).max(-1) for k in ('mvp','mvn') if k in L)>1e-5
+    c=minimum_filter(maximum_filter(np.where(an,2000.,z),close),close); z=np.where(~an&(c>z*1.08)&(c<1999.),c,z).astype('f4')
+    R=_W._reach(z,np.clip(np.abs(1/np.maximum(z,.02)-1/fo)*ap*f*.8+4.,2.,32.).astype('f4')); zz,ix=_W._spread(z,R,_W._levels(float(R.max()))); s=median_filter(zz,med); bad=np.abs(s-zz)>.05*s; r=med//2
+    for y,x in zip(*np.where(bad)): y0,x0=max(y-r,0),max(x-r,0); q=np.abs(zz[y0:y+r+1,x0:x+r+1]-s[y,x]); a,b=np.unravel_index(q.argmin(),q.shape); ix[y,x]=ix[y0+a,x0+b]
+    zz=np.where(bad,s,zz).astype('f4'); d,o=dirs(j); p=o+d*zz[...,None]; Y,X=np.mgrid[0:h,0:w].astype('f8'); r=[]
+    for a,m,l in (('mvp','mwp','lensp'),('mvn','mwn','lensn')):
+        x,y=_W.project(p+(L[a][...,:3].reshape(-1,3)[ix.ravel()].reshape(h,w,3) if a in L else 0),j[m],j[l],j); r.append(np.ascontiguousarray(np.stack([x-X,y-Y],-1),'f4'))
+    return zz,r[0],r[1]
 def clean_depth(L):
     with LK: m=oidn.denoise(np.repeat(np.clip(L['Mist'],0,1),3,-1),L.get('Denoising Albedo'),L.get('Denoising Normal'),hdr=False)[...,0]
     L['Depth']=(np.clip(m,0,1)**2*MISTD)[...,None].astype('f4'); return L['Depth'][...,0]
@@ -44,17 +54,17 @@ class Drips:
             a=t-t0
             if a<-.12 or a>.45: continue
             p0=s.tr(t0)[i]+dp*np.array([1,1,.1])
-            for q in np.linspace(-.007,.007,7):
+            for q in np.linspace(-.007,.007,28):
                 aa=max(a+q,0) if a>0 else 0; p=(p0+v*aa+np.array([0,0,-4.9*aa*aa])) if a>0 else s.tr(t)[i]+dp*np.array([1,1,.1])+np.array([0,0,-.004*(1+a/.12)])
                 if p[2]<floor(p[0]): break
                 c=(p-M[:3,3])@M[:3,:3]; d=-c[2]; x,y=w/2+c[0]/d*f,h/2-c[1]/d*f
                 if d<.1 or not(1<x<w-2 and 1<y<h-2) or z[int(y),int(x)]<np.linalg.norm(c)-.03: continue
-                X.append(x);Y.append(y);R.append(max(r/d*f,.75));E.append(b*min(1,(r/d*f/.75)**2)*(.05 if a<=0 else .15))
+                X.append(x);Y.append(y);R.append(max(r/d*f,.75));E.append(b*min(1,(r/d*f/.75)**2)*(.05 if a<=0 else .15)*7/28)
         if X: X,Y,R,E=(np.array(q,'f8') for q in (X,Y,R,E)); splats(o,X,Y,R+.35,E*col[0],E*col[1],E*col[2],.7)
 def shot(name,src=None):
     """grade, particle overlay, exposure, first/last"""
     src=src or name
-    if name=='s07': _F.read=water_read
+    if name=='s07': _F.read=water_read; _W.fields=pond_fields
     if name=='s07':
         g=grade_(FISH_SUN,.2,.030,9.,6.,HERD_GLOW,HERD_BASE,40,.40,.7); dr=Drips(track(src,'drip'),5.2); mo=Motes(700,(5,5,1.6),5,.0011,.05); fl=lambda x:-.17*(x-.1) if x>.1 else 0.
         fl=lambda x:0. if x>.05 else .05*(.05-x)

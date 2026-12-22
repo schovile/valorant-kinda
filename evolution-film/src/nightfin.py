@@ -129,24 +129,34 @@ def fdir(t): k=float(sm(.6,3.8,t)); return dirn([-.80+.10*k,-.30-.28*k,.95-.45*k
 def glare(t):
     """brightness of the falling asteroid relative to the morning sun, then the blinding flash"""
     return .08*float(sm(.7,1.5,t))+.55*float(sm(1.2,2.6,t))+(math.exp((t-2.55)*4.6)-1 if t>2.55 else 0)*1.0+.05*math.sin(31*t)*float(sm(1.0,1.6,t))
-def comp8c(G,al,z,j,t,br):
+def pre8c(G,z,j):
+    """haze and light shafts, done on the rendered frame: silhouettes stay smooth when the picture is enlarged later"""
     from forest_np import haze,godrays
     from shots_np import REX_SUN as SUN
     from finish import dirs,sunpx
-    jj=dict(j); jj['w'],jj['h']=W0,H0; d,o=dirs(jj); f=glare(t); F=fdir(t); fc=np.array([1.30,.74,.40])*(1-float(sm(2.45,3.1,t)))+float(sm(2.45,3.1,t)); q,T,_=haze(G['sun']*.45+G['sky']*.92,z,d,SUN,3.4,dens=.030,hs=12.,clear=9.); sp=sunpx(jj,SUN); g=godrays(q,np.clip((z-45)/60,0,1)*np.clip(d@SUN,0,1)**2,*sp,gain=1.0) if sp else 0*z; q=q+g[...,None]*np.array([1.4,.98,.55])*.45*(1-.75*T[...,None])
-    mu=np.clip(d@F,-1,1)[...,None]; q=q*(1-.35*min(f,1.))+G['flare']*fc*f*T[...,None]*1.15+(1-T[...,None])*np.array([1.,.80,.56])*fc*f*(.22+.22*mu+.5*np.clip(mu,0,1)**4); q=q.astype('f4').copy(); tp=np.array(j['tip']); br.draw(q,z,lambda s_:tp,dict(jj),(-1,-.35,-.05),np.array([1.,.95,.85])*(.8+.8*min(f,2)),1.); return bloom(q,.05+.02*min(f,3))
+    jj=dict(j); jj['h'],jj['w']=z.shape; d,o=dirs(jj); q,T,_=haze(G['sun']*.45+G['sky']*.92,z,d,SUN,3.4,dens=.030,hs=12.,clear=9.); T=T[...,None]; sp=sunpx(jj,SUN); g=godrays(q,np.clip((z-45)/60,0,1)*np.clip(d@SUN,0,1)**2,*sp,gain=1.0) if sp else 0*z
+    return {'base':q+g[...,None]*np.array([1.4,.98,.55])*.45*(1-.75*T),'flare':G['flare']*T,'fog':np.repeat(1-T,3,-1)}
+def comp8c(G,al,z,j,t,br):
+    from finish import dirs
+    jj=dict(j); jj['w'],jj['h']=W0,H0; d,o=dirs(jj); f=glare(t); F=fdir(t); fc=np.array([1.30,.74,.40])*(1-float(sm(2.45,3.1,t)))+float(sm(2.45,3.1,t)); mu=np.clip(d@F,-1,1)[...,None]
+    q=G['base']*(1-.35*min(f,1.))+G['flare']*fc*f*1.15+G['fog']*np.array([1.,.80,.56])*fc*f*(.22+.22*mu+.5*np.clip(mu,0,1)**4); q=q.astype('f4').copy(); tp=np.array(j['tip']); br.draw(q,z,lambda s_:tp,dict(jj),(-1,-.35,-.05),np.array([1.,.95,.85])*(.8+.8*min(f,2)),1.); return bloom(q,.05+.02*min(f,3))
+PRE={'s08c':(pre8c,('base','flare','fog'))}                                       # shots whose layers are mixed on the rendered frame first
+def layers(name,L,j,names):
+    G=groups(L,names)
+    if name in PRE: f,names=PRE[name]; G=f(G,L['Depth'][...,0],j)
+    return G,names
 # ---------------------------------------------------------------- drivers
 def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=True):
     """layers at `fps` -> temporal clean-up -> exact in-betweens at 24 fps -> emit(i,G,alpha,z,j)"""
     from earth import writer
-    P=lambda n:f'{D}out/{name}/{n:04d}.exr'; R=int(24/fps); ff=writer(out) if out else None; res={}; C=len(names)*3
+    P=lambda n:f'{D}out/{name}/{n:04d}.exr'; R=int(24/fps); ff=writer(out) if out else None; res={}; C=len(names)*3; out_=PRE[name][1] if name in PRE else names
     def load(n):
-        L,j=read(n if isinstance(n,str) else P(n)); G=groups(L,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
+        L,j=read(n if isinstance(n,str) else P(n)); G,_=layers(name,L,j,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
         if name=='s10' and 'fo' not in j: j['fo']=float(np.linalg.norm(np.array(j['contact'])-np.array(j['mw'])[:3,3])); j['ap']=j['lens']/3200
-        return warp.Frame(np.concatenate([G[q] for q in names]+[a,L['Depth'][...,:1]],-1),j,warp.fields(L,j))
+        return warp.Frame(np.concatenate([G[q] for q in out_]+[a,L['Depth'][...,:1]],-1).astype('f4'),j,warp.fields(L,j))
     def send(i,A,g,j,m):
         if frames is not None and i not in frames: return
-        z=big(np.ascontiguousarray(A[...,C+1]),W0,H0,0); A=warp.shutter(A[...,:C+1],g,m/R,.5); A=up(A,W0,H0,.30); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,C:],0,1),z,j,j['t'])
+        z=big(np.ascontiguousarray(A[...,C+1]),W0,H0,0); A=warp.shutter(A[...,:C+1],g,m/R,.5); A=up(A,W0,H0,.30); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(out_)},np.clip(A[...,C:],0,1),z,j,j['t'])
         if ff: ff.stdin.write((np.clip(o,0,1)*65535+.5).astype('<u2').tobytes())
         else: res[i]=o
     pool=cf.ThreadPoolExecutor(1); t0=time.time(); a=load(first); fut=pool.submit(load,first+1)
@@ -179,6 +189,6 @@ if __name__=='__main__':
         # python nightfin.py still s11 hum/s11_1.3.exr,hum/s11_4.4.exr out.png [t override]
         names,emit,al=stage(sys.argv[2]); ims=[]
         for i,p in enumerate(sys.argv[3].split(',')):
-            t0=time.time(); L,j=read(p); t=float(sys.argv[5].split(',')[i]) if len(sys.argv)>5 else j['t']; G=groups(L,names); a=cover(L) if al else np.ones(L['Combined'].shape[:2]+(1,)); A=up(np.concatenate([G[q] for q in names]+[a],-1).astype('f4'),W0,H0,.3); z=big(L['Depth'][...,0].astype('f4'),W0,H0,0); t1=time.time(); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,-1:],0,1),z,j,t); print(p,'prep',round(t1-t0,1),'comp',round(time.time()-t1,1),flush=True); ims.append(o)
+            t0=time.time(); L,j=read(p); t=float(sys.argv[5].split(',')[i]) if len(sys.argv)>5 else j['t']; G,nm=layers(sys.argv[2],L,j,names); a=cover(L) if al else np.ones(L['Combined'].shape[:2]+(1,)); A=up(np.concatenate([G[q] for q in nm]+[a],-1).astype('f4'),W0,H0,.3); z=big(L['Depth'][...,0].astype('f4'),W0,H0,0); t1=time.time(); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(nm)},np.clip(A[...,-1:],0,1),z,j,t); print(p,'prep',round(t1-t0,1),'comp',round(time.time()-t1,1),flush=True); ims.append(o)
         o=np.concatenate(ims,1) if len(ims)>1 else ims[0]; Image.fromarray((np.clip(o,0,1)*255+.5).astype('u1')).save(sys.argv[4])
     if sys.argv[1]=='go': names,emit,al=stage(sys.argv[2]); driver(sys.argv[2],int(sys.argv[3]),int(sys.argv[4]),names,emit,float(sys.argv[5]),D+f'out/{sys.argv[2]}.mkv',alpha=al)

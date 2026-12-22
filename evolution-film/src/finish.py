@@ -2,6 +2,7 @@
 import numpy as np, math, os, sys, time, json, glob, concurrent.futures as cf
 from numba import njit, prange
 from interp import *
+import warp
 from forest_np import haze, godrays
 from dive import splats
 D=os.path.dirname(os.path.abspath(__file__))+'/'; MISTD=160.
@@ -59,22 +60,25 @@ def play(name,first,last,grade,over=None,k=.55,slack=1.25,shutter=.25,ev=.8,outf
     """grade(L,j)->linear rgb at 12 fps; over(o,z,j) draws particles at 24 fps; frames: only return these 24 fps frames"""
     from sea import tone
     from earth import writer
-    P=lambda n:f'{D}out/{name}/{n:04d}.exr'; pool=cf.ThreadPoolExecutor(3); load=lambda n:(lambda q:(q[0],q[1],flows(*q),grade(*q)))(read(P(n))); ff=writer(outfile) if outfile else None; out={}; t0=time.time(); fut={n:pool.submit(load,n) for n in range(first,min(first+3,last))}
+    P=lambda n:f'{D}out/{name}/{n:04d}.exr'; pool=cf.ThreadPoolExecutor(3); load=lambda n:(lambda q:(lambda f,g:(q[0],q[1],f,g))(warp.fields(*q),grade(*q)))(read(n if isinstance(n,str) else P(n))); ff=writer(outfile) if outfile else None; out={}; t0=time.time(); fut={n:pool.submit(load,n) for n in range(first,min(first+3,last))}
     L,j,fl,g=fut.pop(first).result(); r=g.astype('f4')
-    def emit(i,o,z,j,m):
+    def emit(i,o,z,j,m,g):
         if frames is not None and i not in frames: return
-        o=mblur(o.astype('f4'),m.astype('f4'),shutter) if shutter else o.copy()
+        o=warp.shutter(o,g,m,shutter) if shutter else o.copy()
         if over: over(o,z,j)
         o=up(o,*size); o=np.clip(tone(o,ev),0,1)
         if ff: ff.stdin.write((o*65535+.5).astype('<u2').tobytes())
         else: out[i]=o
     for n in range(first,last-1):
         if n+3<last: fut[n+3]=pool.submit(load,n+3)
-        L2,j2,fl2,g2=fut.pop(n+1).result(); z,z2=L['Depth'][...,:1].astype('f4'),L2['Depth'][...,:1].astype('f4'); r2=taa(g2.astype('f4'),r,fl2[0],k,slack); i=(n-first)*2; emit(i,r,z[...,0],j,fl[1])
-        if frames is None or i+1 in frames: emit(i+1,between(r,r2,fl[1],fl2[0],z,z2,.5),.5*(z+z2)[...,0],lerpcam(j,j2,.5),fl[1])
+        L2,j2,fl2,g2=fut.pop(n+1).result(); z,z2=L['Depth'][...,:1].astype('f4'),L2['Depth'][...,:1].astype('f4'); r2=taa(g2.astype('f4'),r,fl2[1],k,slack); i=(n-first)*2; emit(i,r,z[...,0],j,fl[2],fl[0])
+        if frames is None or i+1 in frames:
+            hp=warp.halfpath(D,name,n)
+            if hp: H,jh,fh,gh=load(hp); emit(i+1,taa(gh.astype('f4'),r,fh[1],k,slack),H['Depth'][...,0].astype('f4'),jh,fh[2]*2,fh[0])
+            else: q,g_,m=warp.middle(warp.Frame(np.concatenate([r,z],-1),j,fl),warp.Frame(np.concatenate([r2,z2],-1),j2,fl2),.5); emit(i+1,np.ascontiguousarray(q[...,:3]),q[...,3],lerpcam(j,j2,.5),m,g_)
         L,j,fl,g,r=L2,j2,fl2,g2,r2
         if n%10==0: print(name,n,'/',last,round((time.time()-t0)/(n-first+1),2),'s per step',flush=True)
-    emit((last-1-first)*2,r,L['Depth'][...,0],j,fl[0]*-1)
+    emit((last-1-first)*2,r,L['Depth'][...,0],j,fl[1]*-1,fl[0])
     if ff: ff.stdin.close(); ff.wait(); print('DONE',flush=True)
     return out
 # ---------------------------------------------------------------- shots

@@ -4,7 +4,7 @@ from numba import njit, prange
 from scipy.ndimage import gaussian_filter
 from finish import read, lerpcam, mblur, up, taan, betweenn, flows, D
 from dive import splats
-import oidn, flame as FL
+import oidn, flame as FL, warp
 sm=lambda a,b,x: (lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 W0,H0=1920,1080
 EM=np.array([1.,.40,.085])
@@ -137,20 +137,25 @@ def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=T
     """layers at `fps` -> temporal clean-up -> exact in-betweens at 24 fps -> emit(i,G,alpha,z,j)"""
     from earth import writer
     P=lambda n:f'{D}out/{name}/{n:04d}.exr'; R=int(24/fps); ff=writer(out) if out else None; res={}; C=len(names)*3
-    def load(n): L,j=read(P(n)); G=groups(L,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4'); A=np.concatenate([G[q] for q in names]+[a],-1).astype('f4'); return A,L['Depth'][...,:1].astype('f4'),j,flows(L,j)
-    def send(i,A,z,j,m):
+    def load(n):
+        L,j=read(n if isinstance(n,str) else P(n)); G=groups(L,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
+        if name=='s10' and 'fo' not in j: j['fo']=float(np.linalg.norm(np.array(j['contact'])-np.array(j['mw'])[:3,3])); j['ap']=j['lens']/3200
+        return warp.Frame(np.concatenate([G[q] for q in names]+[a,L['Depth'][...,:1]],-1),j,warp.fields(L,j))
+    def send(i,A,g,j,m):
         if frames is not None and i not in frames: return
-        A=mblur(A.astype('f4'),(m/R).astype('f4'),.5); A=up(A,W0,H0,.30); z=big(z[...,0].astype('f4'),W0,H0,0); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,C:],0,1),z,j,j['t'])
+        z=big(np.ascontiguousarray(A[...,C+1]),W0,H0,0); A=warp.shutter(A[...,:C+1],g,m/R,.5); A=up(A,W0,H0,.30); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,C:],0,1),z,j,j['t'])
         if ff: ff.stdin.write((np.clip(o,0,1)*65535+.5).astype('<u2').tobytes())
         else: res[i]=o
-    pool=cf.ThreadPoolExecutor(1); t0=time.time(); A,z,j,fl=load(first); fut=pool.submit(load,first+1)
+    pool=cf.ThreadPoolExecutor(1); t0=time.time(); a=load(first); fut=pool.submit(load,first+1)
     for n in range(first,last-1):
-        B,z2,j2,fl2=fut.result(); fut=pool.submit(load,n+2) if n+2<last else None; r=taan(B,A,fl2[0],k,slack); i=(n-first)*R; send(i,A,z,j,fl[1])
+        b=fut.result(); fut=pool.submit(load,n+2) if n+2<last else None; b.A[...,:C+1]=taan(np.ascontiguousarray(b.A[...,:C+1]),np.ascontiguousarray(a.A[...,:C+1]),b.fp,k,slack); i=(n-first)*R; j,j2=a.j,b.j; send(i,a.A,a.g,j,a.fn)
         for q in range(1,R):
-            if frames is None or i+q in frames: s=q/R; Q=betweenn(np.concatenate([A,z],-1),np.concatenate([r,z2],-1),fl[1],fl2[0],z,z2,s); jj=lerpcam(j,j2,s); [jj.__setitem__(e,(np.array(j[e])*(1-s)+np.array(j2[e])*s).tolist()) for e in ('nest','mouth','contact','tip') if e in j]; send(i+q,Q[...,:C+1],Q[...,C+1:],jj,fl[1])
-        A,z,j,fl=r,z2,j2,fl2
+            hp=warp.halfpath(D,name,n) if q*2==R else None
+            if hp and (frames is None or i+q in frames): h=load(hp); h.A[...,:C+1]=taan(np.ascontiguousarray(h.A[...,:C+1]),np.ascontiguousarray(a.A[...,:C+1]),h.fp,k,slack); send(i+q,h.A,h.g,h.j,h.fn*2)
+            elif frames is None or i+q in frames: s=q/R; Q,g,m=warp.middle(a,b,s); jj=lerpcam(j,j2,s); [jj.__setitem__(e,(np.array(j[e])*(1-s)+np.array(j2[e])*s).tolist()) for e in ('nest','mouth','contact','tip') if e in j]; send(i+q,Q,g,jj,m)
+        a=b
         if n%6==0: print(name,n,'/',last,round((time.time()-t0)/(n-first+1),2),'s per step',flush=True)
-    send((last-1-first)*R,A,z,j,-fl[0])
+    send((last-1-first)*R,a.A,a.g,a.j,-a.fp)
     if ff: ff.stdin.close(); ff.wait(); print('DONE',flush=True)
     return res
 def stage(shot):

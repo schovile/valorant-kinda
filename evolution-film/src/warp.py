@@ -70,7 +70,8 @@ def carry(A,z,f,s,lim):
                 ax=X[1]-X[0]; ay=Y[1]-Y[0]; bx=X[2]-X[0]; by=Y[2]-Y[0]; ar=ax*by-bx*ay
                 if ar<.04: continue
                 cx=X[2]-X[1]; cy=Y[2]-Y[1]
-                if ax*ax+ay*ay>L2 or bx*bx+by*by>L2 or cx*cx+cy*cy>2*L2: continue
+                z0,z1,z2=z[K[0],I[0]],z[K[1],I[1]],z[K[2],I[2]]; q2=64. if max(z0,z1,z2)<1.03*min(z0,z1,z2) else L2      # one surface may stretch, two surfaces part
+                if ax*ax+ay*ay>q2 or bx*bx+by*by>q2 or cx*cx+cy*cy>2*q2: continue
                 xa=max(int(math.ceil(min(X[0],X[1],X[2])-1e-6)),0); xb=min(int(math.floor(max(X[0],X[1],X[2])+1e-6)),w-1); ya=max(int(math.ceil(min(Y[0],Y[1],Y[2])-1e-6)),0); yb=min(int(math.floor(max(Y[0],Y[1],Y[2])+1e-6)),h-1)
                 for py in range(ya,yb+1):
                     for px in range(xa,xb+1):
@@ -108,6 +109,20 @@ def fill(o,z,rmax):
         if q[i]>0:
             z[ys[i],xs[i]]=q[i]
             for c in range(C): o[ys[i],xs[i],c]=v[i,c]
+    for k in range(3):                                                                # no streaks: even out the filled part, mostly with itself and the farther side
+        for i in range(n):
+            if q[i]<=0: continue
+            y,x=ys[i],xs[i]; t=0.
+            for c in range(C): v[i,c]=0
+            for a in range(max(y-3,0),min(y+4,h)):
+                for b in range(max(x-3,0),min(x+4,w)):
+                    if z[a,b]<BIG*.5 and z[a,b]>.93*q[i]:
+                        t+=1.
+                        for c in range(C): v[i,c]+=o[a,b,c]
+            for c in range(C): v[i,c]/=max(t,1.)
+        for i in range(n):
+            if q[i]>0:
+                for c in range(C): o[ys[i],xs[i],c]=v[i,c]
 @njit(nogil=True,fastmath=True,cache=True)
 def merge(a,da,b,db,s):
     """both moved pictures: average where they show the same surface, otherwise the nearer one"""
@@ -138,7 +153,7 @@ def shutter(A,z,f,s,n=9,lim=2.4):
     A,z,f=_c(A),_c(z),_c(f); m=np.hypot(f[...,0],f[...,1])*abs(s); wt=speed(m,4,8); soft=mblur(A,f,s)
     if wt.max()==0: return soft
     g=m>1.
-    n=int(np.clip(np.percentile(m[g],97)/1.8,4,n*2)); r=int(min(m.max()/2,240))+3; ys,xs=np.where(g.any(1))[0],np.where(g.any(0))[0]; h,w=z.shape; y0,y1,x0,x1=max(ys[0]-r,0),min(ys[-1]+r+1,h),max(xs[0]-r,0),min(xs[-1]+r+1,w); a,d,e=_c(A[y0:y1,x0:x1]),_c(z[y0:y1,x0:x1]),_c(f[y0:y1,x0:x1]); o=np.zeros_like(a)
+    n=int(np.clip(np.percentile(m[g],99.5)/1.6,4,44)); r=int(min(m.max()/2,240))+3; ys,xs=np.where(g.any(1))[0],np.where(g.any(0))[0]; h,w=z.shape; y0,y1,x0,x1=max(ys[0]-r,0),min(ys[-1]+r+1,h),max(xs[0]-r,0),min(xs[-1]+r+1,w); a,d,e=_c(A[y0:y1,x0:x1]),_c(z[y0:y1,x0:x1]),_c(f[y0:y1,x0:x1]); o=np.zeros_like(a)
     def one(i): c,zc=carry(a,d,e,((i+.5)/n-.5)*s,lim); zc[0]=np.minimum(zc[0],1e8); fill(c,zc,60); k=zc>BIG*.5; c[k]=a[k]; return c
     for c in _P.map(one,range(n)): o+=c
     u,b,l,r_=2*(y0>0),hh_(y1,h),2*(x0>0),hh_(x1,w); o=o/n; out=A.copy(); out[y0+u:y1-b,x0+l:x1-r_]=o[u:len(o)-b,l:o.shape[1]-r_]; return soft*(1-wt[...,None])+out*wt[...,None]

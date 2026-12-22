@@ -64,7 +64,7 @@ class Flint:
     def draw(s,o,z,j,t,sh=1/50,fo=.5,ap=.0156):
         for tb,life,E,X,dt in s.p:
             for u in range(3):                                                        # sub-exposures keep trails curved
-                a,b=t-sh/2+sh*u/3,t-sh/2+sh*(u+1)/3; g=(b>tb)&(a<tb+life)
+                a,b=t-sh/2+sh*u/3,t-sh/2+sh*(u+1)/3; g=(b>tb+.003)&(a<tb+life)                                       # a spark is seen once it has left the stone
                 if not g.any(): continue
                 i=np.where(g)[0]; ia=np.clip((np.maximum(a,tb[i])-tb[i])/dt,0,len(X)-1).astype(int); ib=np.clip((np.minimum(b,tb[i]+life[i])-tb[i])/dt,0,len(X)-1).astype(int); q=np.clip((t-tb[i])/life[i],0,1); T=(1-q)**.8; streaks(o,z,j,X[ia,i],X[ib,i],E[i]*(1-q)**1.3*26./3,heatcol(T),.00016,ap,fo,8)
 def flash10(t,sh=1/50):

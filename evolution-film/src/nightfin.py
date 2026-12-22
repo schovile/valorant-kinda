@@ -139,7 +139,7 @@ def pre8c(G,z,j):
 def comp8c(G,al,z,j,t,br):
     from finish import dirs
     jj=dict(j); jj['w'],jj['h']=W0,H0; d,o=dirs(jj); f=glare(t); F=fdir(t); fc=np.array([1.30,.74,.40])*(1-float(sm(2.45,3.1,t)))+float(sm(2.45,3.1,t)); mu=np.clip(d@F,-1,1)[...,None]
-    q=G['base']*(1-.35*min(f,1.))+G['flare']*fc*f*1.15+G['fog']*np.array([1.,.80,.56])*fc*f*(.22+.22*mu+.5*np.clip(mu,0,1)**4); q=q.astype('f4').copy(); tp=np.array(j['tip']); br.draw(q,z,lambda s_:tp,dict(jj),(-1,-.35,-.05),np.array([1.,.95,.85])*(.8+.8*min(f,2)),1.); return bloom(q,.05+.02*min(f,3))
+    q=G['base']*(1-.35*min(f,1.)+.11*f*fc)+G['flare']*fc*f*1.15+G['fog']*np.array([1.,.80,.56])*fc*f*(.22+.22*mu+.5*np.clip(mu,0,1)**4); q=q.astype('f4').copy(); tp=np.array(j['tip']); br.draw(q,z,lambda s_:tp,dict(jj),(-1,-.35,-.05),np.array([1.,.95,.85])*(.8+.8*min(f,2)),1.); return bloom(q,.05+.02*min(f,6))
 PRE={'s08c':(pre8c,('base','flare','fog'))}                                       # shots whose layers are mixed on the rendered frame first
 def layers(name,L,j,names):
     G=groups(L,names)

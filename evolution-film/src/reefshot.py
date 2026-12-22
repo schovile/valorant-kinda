@@ -131,8 +131,9 @@ class Net:
         r=np.random.default_rng(seed); k=np.fft.fftfreq(n,1/n)*2*np.pi/s.T; s.KX,s.KY=np.meshgrid(k,k); K=np.hypot(s.KX,s.KY); K[0,0]=1; A=K**-2.35*np.exp(-(K/60)**2)*np.exp(-(6.5/K)**4)*(.35+.65*np.abs(s.KY/K)); s.H=A*np.exp(2j*np.pi*r.uniform(0,1,K.shape))*r.rayleigh(1,K.shape); s.W=np.sqrt(9.81*K); g=np.fft.ifft2(1j*s.KX*s.H).real; s.H*=.038/g.std()
     def at(s,t,N=1536,M=2300,D=2.3):
         h=s.H*np.exp(-1j*s.W*t); gx,gy=(np.fft.ifft2(1j*k*h).real.astype('f4') for k in (s.KX,s.KY)); o=np.empty((N,N),'f4'); _net(gx,gy,M,N,.25*D/s.T,o); return gaussian_filter(o,1.25,mode='wrap')
+    def maps(s,t): o=s.at(t); return o,gaussian_filter(o,5,mode='wrap'),gaussian_filter(o,16,mode='wrap')
     def light(s,t,X,z):
-        o=s.at(t); q=o.shape[0]; b=gaussian_filter(o,5,mode='wrap'); e=gaussian_filter(o,16,mode='wrap'); u=(X[...,0]-X[...,2]*LR[0]/LR[2])/s.T*q; v=(X[...,1]-X[...,2]*LR[1]/LR[2])/s.T*q; f=lambda m:map_coordinates(m,[v%q,u%q],order=1,mode='grid-wrap'); k=sm(1.1,3.0,z); m_=sm(2.6,6.,z); c=(f(o)*(1-k)+f(b)*k)*(1-m_)+f(e)*m_; return 1+(c-1)*np.exp(-np.maximum(z-2,0)/7)
+        o,b,e=t if isinstance(t,tuple) else s.maps(t); q=o.shape[0]; u=(X[...,0]-X[...,2]*LR[0]/LR[2])/s.T*q; v=(X[...,1]-X[...,2]*LR[1]/LR[2])/s.T*q; f=lambda m:map_coordinates(m,[v%q,u%q],order=1,mode='grid-wrap'); k=sm(1.1,3.0,z); m_=sm(2.6,6.,z); c=(f(o)*(1-k)+f(b)*k)*(1-m_)+f(e)*m_; return 1+(c-1)*np.exp(-np.maximum(z-2,0)/7)
 PQ,PS=2,5
 SIG=np.array([.300,.092,.070])
 class Water:
@@ -149,10 +150,21 @@ class Water:
 def dn(L):
     from oidn import denoise
     al,no=L['Denoising Albedo'][...,:3],L['Denoising Normal'][...,:3]; return {g:denoise(L['Combined_'+g][...,:3].copy(),al.copy(),no.copy()) for g in ('sun','sky','lamp')}
+def pattern(W_,CA,t,o,d,z):
+    """the light nets on what each pixel sees: averaged over the ground a pixel covers, and mixed by coverage where an edge stands in front of something farther away"""
+    from scipy.ndimage import minimum_filter,maximum_filter
+    N_=W_.net.maps(t); z=np.minimum(z,60)
+    def at(q,m=None):
+        dd=d if m is None else d[m]; X=o+dd*q[...,None]; return (.55+.45*np.clip(W_.caustic(CA,X),0,3))*(.10+.90*np.clip(W_.net.light(N_,X,q),0,8))
+    bend=lambda a:np.abs(np.roll(z,1,a)-2*z+np.roll(z,-1,a)); q_=np.maximum(bend(0),bend(1))>.012*z; e=np.where(z<2.2,maximum_filter(q_,5),maximum_filter(q_,3)); e[[0,-1]]=False; e[:,[0,-1]]=False
+    h=np.minimum(.5*np.maximum(np.abs(np.roll(z,1,0)-np.roll(z,-1,0)),np.abs(np.roll(z,1,1)-np.roll(z,-1,1))),.12*z); h[[0,-1]]=0; h[:,[0,-1]]=0; r=sum(at(z+c*h) for c in (-.375,-.125,.125,.375))/4
+    a,b=minimum_filter(z,7)[e],maximum_filter(z,7)[e]                      # the soft edge is up to three pixels wide: look past it on both sides
+    c=np.clip((b-z[e])/np.maximum(b-a,1e-6),0,1); k=sm(1.6,2.6,z[e]); a3,b3=minimum_filter(z,3)[e],maximum_filter(z,3)[e]
+    r[e]=(c*at(a,e)+(1-c)*at(b,e))*(1-k)+k*sum(at(a3+(b3-a3)*q,e) for q in (.1,.3,.5,.7,.9))/5; return r     # far off, where the ridges stand close together: the average over the pixel
 def comp(G,al,z,j,W_,t,k=0,W=None,H=None):
     from interp import dirs
     from PIL import Image
-    w,h=j['w'],j['h']; FF,CA=W_.fields(t); pl=W_.plate(t,j,FF,CA,w,h,PQ,k,PS); pl=np.minimum(pl,5.); pl=np.stack([np.asarray(Image.fromarray(pl[...,c].astype('f4')).resize((w,h),Image.BILINEAR)) for c in range(3)],-1); pl=np.maximum(pl,0); pb=np.stack([gaussian_filter(pl[...,c],w/22) for c in range(3)],-1); d,o=dirs(j); X=o+d*np.minimum(z,60)[...,None]; ca=W_.caustic(CA,X); nt=W_.net.light(t,X,z); ca=(.55+.45*np.clip(ca,0,3))*(.10+.90*np.clip(nt,0,8)); from scipy.ndimage import minimum_filter,maximum_filter; dd=lambda ax_:np.abs(np.roll(z,1,ax_)-2*z+np.roll(z,-1,ax_)); ed_=maximum_filter(np.maximum(dd(0),dd(1))>.022*z,3); ca=np.where(ed_,minimum_filter(ca,3),ca); T=np.exp(-SIG*z[...,None]); ob=(G['sun']*ca[...,None]+G['sky']+G['lamp']*np.exp(-np.array([.12,.03,.02])*z[...,None])); return ob*T+al[...,None]*(1-T)*pb+(1-al[...,None])*pl
+    w,h=j['w'],j['h']; FF,CA=W_.fields(t); pl=W_.plate(t,j,FF,CA,w,h,PQ,k,PS); pl=np.minimum(pl,5.); pl=np.stack([np.asarray(Image.fromarray(pl[...,c].astype('f4')).resize((w,h),Image.BILINEAR)) for c in range(3)],-1); pl=np.maximum(pl,0); pb=np.stack([gaussian_filter(pl[...,c],w/22) for c in range(3)],-1); d,o=dirs(j); ca=pattern(W_,CA,t,o,d,z); T=np.exp(-SIG*z[...,None]); ob=(G['sun']*ca[...,None]+G['sky']+G['lamp']*np.exp(-np.array([.12,.03,.02])*z[...,None])); return ob*T+al[...,None]*(1-T)*pb+(1-al[...,None])*pl
 def unmist(L):
     a=np.clip(L['Combined'][...,3],0,1); m=np.where(a>.25,(L['Mist'][...,0]-(1-a))/np.maximum(a,.25),1); return a,np.clip(m,0,1)**2*MISTD
 if __name__=='__main__':

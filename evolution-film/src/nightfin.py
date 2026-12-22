@@ -146,6 +146,22 @@ def layers(name,L,j,names):
     if name in PRE: f,names=PRE[name]; G=f(G,L['Depth'][...,0],j)
     return G,names
 # ---------------------------------------------------------------- drivers
+def heal(L,box,grow=3,most=6000):
+    """eyes: the depth pass follows what their clear surface mirrors, and they carry no motion of their own. Both are continued from the skin around them.
+    box = y0,y1,x0,x1 around the face. An eye = a small patch there with clearly less motion than its surroundings, or with a depth far off theirs; open or almost shut"""
+    from scipy.ndimage import label,binary_dilation,distance_transform_edt,gaussian_filter,grey_closing,median_filter,zoom
+    h,w=L['Depth'].shape[:2]; y0,y1,x0,x1=max(int(box[0]),0),min(int(box[1]),h),max(int(box[2]),0),min(int(box[3]),w)
+    if y1-y0<40 or x1-x0<40: return 0
+    y1-=(y1-y0)%4; x1-=(x1-x0)%4; I=np.s_[y0:y1,x0:x1]; z=L['Depth'][I][...,0].astype('f4'); v=sum(np.sqrt((L[k][I][...,:3].astype('f4')**2).sum(-1)) for k in ('mvp','mvn'))
+    q=v[::2,::2]; c=zoom(grey_closing(q,size=(25,45)),2,order=1); m=v<.88*c-1e-7; r=zoom(median_filter(z[::4,::4],size=19),4,order=1); m|=np.abs(z-r)>.045*r
+    lab,n=label(binary_dilation(m,iterations=1)); c=np.bincount(lab.ravel(),minlength=n+1); rim=set(np.unique(np.concatenate([lab[0],lab[-1],lab[:,0],lab[:,-1]]))); g=[i for i in range(1,n+1) if 5<c[i]<most and i not in rim]
+    if not g: return 0
+    b=binary_dilation(np.isin(lab,g),iterations=grow); iy,ix=distance_transform_edt(b,return_distances=False,return_indices=True)
+    for k in ('Depth','mvp','mvn'):
+        a=np.array(L[k]); q=a[I]; q[b]=q[iy[b],ix[b]]
+        for _ in range(3): q[b]=gaussian_filter(q,(4,4)+(0,)*(q.ndim-2))[b]
+        L[k]=a
+    return int(b.sum())
 def stalks(L,j,r=7):
     """warp.fields for thin, sharp stalks in front of a plain dark background: every pixel of a stalk lends its depth and motion r px around, which closes the gaps in the depth of a 2 px stalk"""
     fo,ap=j.get('fo'),j.get('ap',0.); z=np.minimum(np.ascontiguousarray(L['Depth'][...,0],'f4'),2000.); h,w=z.shape; f=w/2/(j['sensor']/2/j['lens']); R=np.full((h,w),2.,'f4')
@@ -153,14 +169,21 @@ def stalks(L,j,r=7):
     R=warp._reach(z,R); R=np.where(R>0,np.maximum(R,r),0).astype('f4'); zz,ix=warp._spread(z,R,warp._levels(float(R.max()))); d,o=warp.dirs(j); p=o+d*zz[...,None]; Y,X=np.mgrid[0:h,0:w].astype('f8'); q=[]
     for a,m,l in (('mvp','mwp','lensp'),('mvn','mwn','lensn')): x,y=warp.project(p+(L[a][...,:3].reshape(-1,3)[ix.ravel()].reshape(h,w,3) if a in L else 0),j[m],j[l],j); q.append(np.ascontiguousarray(np.stack([x-X,y-Y],-1),'f4'))
     return zz,q[0],q[1]
+def nest_fields(L,j):
+    """stalks() in and right around the nest of dry grass, warp.fields for everything else (face, hair, beard, fur)"""
+    A,B=warp.fields(L,j),stalks(L,j); d,o=warp.dirs(j); p=(o+d*A[0][...,None]-np.array(j['nest'])[:3])*np.array([1/.115,1/.115,1/.085]); q=o+d*B[0][...,None]-np.array(j['nest'])[:3]; q=q*np.array([1/.115,1/.115,1/.085]); m=(np.minimum((p*p).sum(-1),(q*q).sum(-1))<1)
+    return tuple(np.ascontiguousarray(np.where(m if a.ndim==2 else m[...,None],b,a),'f4') for a,b in zip(A,B))
 def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=True):
     """layers at `fps` -> temporal clean-up -> exact in-betweens at 24 fps -> emit(i,G,alpha,z,j)"""
     from earth import writer
     P=lambda n:f'{D}out/{name}/{n:04d}.exr'; R=int(24/fps); ff=writer(out) if out else None; res={}; C=len(names)*3; out_=PRE[name][1] if name in PRE else names
     def load(n):
-        L,j=read(n if isinstance(n,str) else P(n)); G,_=layers(name,L,j,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
+        L,j=read(n if isinstance(n,str) else P(n)); G,_=layers(name,L,j,names)
+        if name=='s11':
+            v=np.linalg.inv(np.array(j['mw']))@np.r_[np.array(j['mouth'])[:3],1]; f=j['w']/2/(j['sensor']/2/j['lens'])/-v[2]; mx,my=j['w']/2+v[0]*f,j['h']/2-v[1]*f; heal(L,(my-.140*f,my-.078*f,mx-.045*f,mx+.088*f))
+        a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
         if name=='s10' and 'fo' not in j: j['fo']=float(np.linalg.norm(np.array(j['contact'])-np.array(j['mw'])[:3,3])); j['ap']=j['lens']/3200
-        return warp.Frame(np.concatenate([G[q] for q in out_]+[a,L['Depth'][...,:1]],-1).astype('f4'),j,(stalks if name=='s11' else warp.fields)(L,j))
+        return warp.Frame(np.concatenate([G[q] for q in out_]+[a,L['Depth'][...,:1]],-1).astype('f4'),j,(nest_fields if name=='s11' else warp.fields)(L,j))
     def send(i,A,g,j,m):
         if frames is not None and i not in frames: return
         z=big(np.ascontiguousarray(A[...,C+1]),W0,H0,0); A=warp.shutter(A[...,:C+1],g,m/R,.5); A=up(A,W0,H0,.30); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(out_)},np.clip(A[...,C:],0,1),z,j,j['t'])

@@ -34,6 +34,9 @@ Everything is computed. No footage and no AI image or video generator was used.
   (`interp.py`, `warp.py`). Moments that move too fast for that are rendered as true half-steps
   (`halflist.py` finds them, `halfstep.sh` renders them). `ragged.py` finds computed frames whose edges came out
   rougher than those of their neighbours; `patch.py` puts true half-steps in their place afterwards.
+- Shiny eyes need care: the renderer's depth and motion passes describe what an eye mirrors, not the eye. `heal()` in
+  `nightfin.py` continues both from the skin around it, otherwise the shutter blur drags skin over the iris.
+  `refinish.py` finishes a whole night shot again from its renders after such a change.
 - Fire and smoke come from a 3D gas simulation. The light they throw is rendered separately per source,
   so it can flicker at the full frame rate.
 - The soundtrack is synthesized from scratch.

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="utf-8">
-<title>From cell to fire</title>
-<meta name="claude:search" content="Short computer-generated film about evolution: Earth from space, a zoom into the ocean, the first cells, jellyfish, trilobites and a shark on the sea floor, a fish walking ashore, Triceratops and Tyrannosaurus, the asteroid impact, mammoths in a blizzard, and early humans making the first fire. With chapters, making-of notes and credits.">
+<title>Dari sel ke api</title>
+<meta name="claude:search" content="Film pendek buatan komputer tentang evolusi: Bumi dari luar angkasa, zoom ke dalam laut, sel pertama, ubur-ubur, trilobit dan hiu di dasar laut, ikan yang berjalan ke darat, Triceratops dan Tyrannosaurus, tumbukan asteroid, mammoth di badai salju, lalu manusia purba menyalakan api pertama. Ada daftar bab, pilihan ukuran video, cerita pembuatan, dan sumber. Tampilannya gelap seperti bioskop.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,8 +16,17 @@ html{background:var(--ground);color:var(--ink);-webkit-text-size-adjust:100%}
 body{margin:0;font:400 1.0625rem/1.6 var(--sans)}
 .screen{background:#000}
 .screen video{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:min(88vh,62rem);margin:0 auto;background:#000}
-main{padding:clamp(1.75rem,4vw,3.25rem) 0 4rem}
 .wide{width:min(100% - 2*var(--side),71rem);margin-inline:auto}
+.size{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;padding-top:1rem}
+.pick{display:flex;flex-wrap:wrap;gap:.625rem}
+.pick button{font:500 1rem/1 var(--sans);min-height:2.75rem;padding:0 1rem;border-radius:.375rem;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+.pick button:hover{border-color:var(--sea)}
+.pick button:focus-visible{outline:2px solid var(--sea);outline-offset:3px}
+.pick button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.pick button[hidden]{display:none}
+#status{margin:0;color:var(--soft);font-variant-numeric:tabular-nums}
+#status:empty{display:none}
+main{padding:clamp(1.75rem,4vw,3.25rem) 0 4rem}
 h1{font:300 clamp(2.4rem,6vw,4.4rem)/1.04 var(--serif);letter-spacing:-.018em;margin-block:0;text-wrap:balance}
 .lead{max-width:38rem;margin:1rem 0 0;font-size:clamp(1.0625rem,1.6vw,1.2rem);color:var(--soft);text-wrap:pretty}
 h2{font:400 clamp(1.5rem,2.6vw,2rem)/1.2 var(--serif);margin-block:0 1.1rem}
@@ -37,53 +46,126 @@ dd{margin:.2rem 0 0;color:var(--soft);text-wrap:pretty}
 .credits{border-top:1px solid var(--line);padding-top:1.75rem;font-size:.9375rem;color:var(--soft)}
 .credits h2{color:var(--ink);font-size:1.35rem;margin-bottom:.7rem}
 .credits p{max-width:52rem;margin:0 0 .6rem}
-a{color:var(--sea)}
+@media (max-width:480px){.pick{gap:.5rem}.pick button{padding:0 .75rem;font-size:.9375rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <div class="screen">
-  <video id="film" controls playsinline preload="metadata" poster="poster.jpg" width="1920" height="1080" aria-label="From cell to fire, the film">
-    <source src="film-av1.mp4" type='video/mp4; codecs="av01.0.08M.10, mp4a.40.2"'>
-    <source src="film-h264.mp4" type="video/mp4">
-    Your browser cannot play this video.
-  </video>
+  <video id="film" controls playsinline preload="metadata" poster="poster.jpg" width="1920" height="1080" aria-label="Dari sel ke api, film lengkap">Browser ini tidak bisa memutar video.</video>
+</div>
+<div class="wide size">
+  <div class="pick" role="group" aria-label="Ukuran video">
+    @@SIZES@@
+  </div>
+  <p id="status" role="status"></p>
 </div>
 <main>
   <header class="wide">
-    <h1>From cell to fire</h1>
-    <p class="lead">Four billion years in @@LENGTH@@: from Earth in space, down into the ocean where the first cells divide, to the night an early human blows an ember into flame. Best with headphones and the lights off.</p>
+    <h1>Dari sel ke api</h1>
+    <p class="lead">Empat miliar tahun dalam @@LENGTH@@: dari Bumi di luar angkasa, turun ke laut tempat sel pertama membelah, sampai malam ketika manusia purba meniup bara jadi api. Paling enak ditonton pakai headphone dengan lampu dimatikan.</p>
   </header>
   <section aria-labelledby="ch">
-    <h2 id="ch" class="wide">Chapters</h2>
+    <h2 id="ch" class="wide">Bab</h2>
     <ul class="strip">
       @@CARDS@@
     </ul>
   </section>
   <section class="wide" aria-labelledby="how">
-    <h2 id="how">How it was made</h2>
+    <h2 id="how">Cara pembuatannya</h2>
     <dl>
-      <div><dt>Computed, not filmed</dt><dd>Every frame is a simulation of light on 3D scenes built in code. No footage and no AI image or video generator was used.</dd></div>
-      <div><dt>The Earth</dt><dd>The planet and its clouds are satellite images from Himawari and Sentinel-2. The atoll at the end of the zoom is a real place in the Pacific.</dd></div>
-      <div><dt>The night sky</dt><dd>The Milky Way above the campfire is drawn from star counts of ESA’s Gaia space telescope.</dd></div>
-      <div><dt>Fire and smoke</dt><dd>Flames and smoke come from a 3D gas simulation, and they light the faces, hands and fur around them.</dd></div>
-      <div><dt>Fur and hair</dt><dd>The leading mammoth carries about 110,000 strands of wool. The man’s beard, brows and lashes are grown the same way.</dd></div>
-      <div><dt>Sound</dt><dd>Waves, wind, footsteps, growls and music are all synthesized. There are no recordings.</dd></div>
+      <div><dt>Dihitung, bukan direkam</dt><dd>Setiap frame adalah simulasi cahaya pada adegan 3D yang dibangun dengan kode. Tidak ada rekaman kamera, dan tidak ada generator gambar atau video AI.</dd></div>
+      <div><dt>Bumi</dt><dd>Planet dan awannya adalah citra satelit dari Himawari dan Sentinel-2. Atol di akhir zoom adalah tempat nyata di Samudra Pasifik.</dd></div>
+      <div><dt>Langit malam</dt><dd>Bima Sakti di atas api unggun digambar dari hitungan bintang teleskop antariksa Gaia milik ESA.</dd></div>
+      <div><dt>Api dan asap</dt><dd>Nyala api dan asapnya berasal dari simulasi gas 3D, dan cahayanya ikut menerangi wajah, tangan, dan bulu di sekitarnya.</dd></div>
+      <div><dt>Bulu dan rambut</dt><dd>Mammoth terdepan punya sekitar 110.000 helai bulu. Janggut, alis, dan bulu mata pria itu ditumbuhkan dengan cara yang sama.</dd></div>
+      <div><dt>Suara</dt><dd>Ombak, angin, langkah kaki, geraman, dan musiknya disintesis semua. Tidak ada rekaman.</dd></div>
     </dl>
   </section>
   <section class="wide credits" aria-labelledby="cr">
-    <h2 id="cr">Sources</h2>
-    <p>Himawari satellite imagery: Japan Meteorological Agency, via NOAA open data. Contains modified Copernicus Sentinel data 2026. Star counts: ESA/Gaia/DPAC.</p>
-    <p>Dinosaur and shark shapes start from Google Scanned Objects (CC BY 4.0), re-posed, rescaled and re-shaded. They are scans of toy figures, so check the rights of the original sculpts before any commercial use.</p>
-    <p>Human body model: MakeHuman and MPFB2 (CC0). Plants, rocks and corals: Infinigen (BSD-3). Path tracing: Blender Cycles.</p>
+    <h2 id="cr">Sumber</h2>
+    <p>Citra satelit Himawari: Japan Meteorological Agency, lewat data terbuka NOAA. Contains modified Copernicus Sentinel data 2026. Hitungan bintang: ESA/Gaia/DPAC.</p>
+    <p>Bentuk dinosaurus dan hiu berawal dari Google Scanned Objects (CC BY 4.0), lalu diubah pose, ukuran, dan permukaannya. Aslinya hasil pindai figur mainan, jadi periksa hak atas patung aslinya sebelum dipakai untuk komersial.</p>
+    <p>Model tubuh manusia: MakeHuman dan MPFB2 (CC0). Tumbuhan, batu, dan karang: Infinigen (BSD-3). Path tracing: Blender Cycles.</p>
   </section>
 </main>
 <script>
 {
-  const film=document.getElementById('film'), items=[...document.querySelectorAll('.strip button')], at=items.map(b=>+b.dataset.t);
-  const go=i=>{film.currentTime=at[i]+.02; film.play().catch(()=>{}); film.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-  items.forEach((b,i)=>b.addEventListener('click',()=>go(i)));
-  film.addEventListener('timeupdate',()=>{let k=-1; at.forEach((t,i)=>{if(film.currentTime>=t) k=i}); if(film.currentTime===0) k=-1; items.forEach((b,i)=>b.setAttribute('aria-current',i===k))});
+  const $=id=>document.getElementById(id), film=$('film'), status=$('status');
+  const items=[...document.querySelectorAll('.strip button')], at=items.map(b=>+b.dataset.t);
+  const sizes=[...document.querySelectorAll('.pick button')].filter(b=>{const ok=film.canPlayType(b.dataset.type)!==''; b.hidden=!ok; return ok});   // lightest first
+  const mb=n=>(n/1e6).toFixed(n<1e7?1:0).replace('.',',')+' MB', blobs={};
+  let now=null, job=null, want=false, hold=false, seen=[];
+  const local=()=>film.src.startsWith('blob:'), lighter=()=>sizes[sizes.indexOf(now)-1];
+  const ahead=()=>{const t=film.currentTime, b=film.buffered; for(let i=0;i<b.length;i++) if(b.start(i)<=t+.1&&b.end(i)>t) return b.end(i)-t; return 0};
+  const end=()=>film.seekable.length?film.seekable.end(film.seekable.length-1):0;
+  const mark=b=>{if(job) job.abort(); job=null; now=b; hold=false; seen=[]; sizes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
+
+  function point(src,t,play){
+    film.src=src; film.load();
+    if(t>0) film.addEventListener('loadedmetadata',()=>{if(!local()&&end()<t) whole(now,t,play); else film.currentTime=t},{once:true});
+    if(play) film.play().catch(()=>{});
+  }
+  // the browser streams the file itself
+  function stream(b,t,play,note=''){ mark(b); status.textContent=note; point(blobs[b.id]||b.dataset.file,t,play) }
+  // where streaming or jumping is not possible: fetch the whole file first and show how far it is
+  async function whole(b,t,play){
+    mark(b); const mine=job=new AbortController(), size=+b.dataset.size;
+    try{
+      if(!blobs[b.id]){
+        const reply=await fetch(b.dataset.file,{signal:mine.signal}); if(!reply.ok||!reply.body) throw new Error('reply '+reply.status);
+        const reader=reply.body.getReader(), parts=[]; let got=0;
+        for(;;){const {done,value}=await reader.read(); if(done) break; parts.push(value); got+=value.length; status.textContent=`Memuat ${b.dataset.name}: ${mb(got)} dari ${mb(size)}`}
+        blobs[b.id]=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));
+      }
+      if(mine!==job) return;
+      job=null; status.textContent=play?'':'Siap diputar.'; point(blobs[b.id],t,play);
+    }catch(e){ if(e.name!=='AbortError'){job=null; status.textContent='Videonya gagal dimuat. Cek koneksi, lalu pilih ukurannya lagi.'} }
+  }
+
+  sizes.forEach(b=>b.addEventListener('click',()=>stream(b,film.currentTime,want)));
+  film.addEventListener('play',()=>{want=true; hold=false});
+  film.addEventListener('pause',()=>{if(!film.error&&!job&&!hold) want=false});
+  film.addEventListener('ended',()=>{want=false});
+  film.addEventListener('error',()=>{if(now&&!local()&&!job) whole(now,film.currentTime,want)});
+  // once a second: is it really moving? if not, take a lighter file, or on the lightest one collect 20 seconds and go on
+  setInterval(()=>{
+    if(!now||job||local()) return;
+    if(hold){
+      const need=Math.min(20,film.duration-film.currentTime-.3), got=ahead();
+      if(got>=need){hold=false; status.textContent=''; film.play().catch(()=>{})} else status.textContent=`Koneksinya pelan. Menyiapkan lanjutannya: ${Math.floor(got)} dari ${Math.ceil(need)} detik.`;
+      return;
+    }
+    if(!want||film.paused||document.hidden){seen=[]; return}
+    seen.push(film.currentTime); if(seen.length>8) seen.shift();
+    const gone=seen.at(-1)-seen[0];
+    if(seen.length===8&&gone>5) status.textContent='';
+    if(seen.length<8||gone<0||gone>3.5) return;
+    const l=lighter(), dry=ahead()<2, t=film.currentTime;
+    if(l) stream(l,t,true,dry?`Koneksinya pelan, jadi pindah ke ${l.dataset.name}.`:`Perangkat ini berat memutar ${now.dataset.name}, jadi pindah ke ${l.dataset.name}.`);
+    else if(!film.readyState) whole(now,t,true); else if(dry){hold=true; film.pause()}
+  },1000);
+
+  function jump(i){
+    const t=at[i]+.02;
+    want=true; seen=[]; hold=false;
+    if(film.readyState&&end()<t&&!local()) whole(now,t,true); else if(!film.readyState) point(film.src,t,true); else {film.currentTime=t; film.play().catch(()=>{})}
+    film.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+  items.forEach((b,i)=>b.addEventListener('click',()=>jump(i)));
+  film.addEventListener('timeupdate',()=>{let k=-1; at.forEach((t,i)=>{if(film.currentTime>=t) k=i}); if(film.currentTime===0) k=-1; items.forEach((b,i)=>b.setAttribute('aria-current',String(i===k)))});
+
+  // start with the lightest file; move up when half a megabyte of it arrives fast enough and nothing is playing yet
+  async function speed(file){
+    const stop=new AbortController(), reader=(await fetch(file,{signal:stop.signal,cache:'no-store'})).body.getReader(); let got=0, first=0;
+    for(;;){const {done,value}=await reader.read(), t=performance.now(); if(done) break; if(first) got+=value.length; else first=t; if(got>5e5||t-first>2500) break}
+    const mbit=got*8/(performance.now()-first+1)/1000; stop.abort(); return mbit;
+  }
+  if(sizes.length){
+    stream(sizes[0],0,false);
+    const top=matchMedia('(max-width:800px)').matches?sizes.slice(0,2):sizes;   // a phone screen needs no more than HD
+    speed(sizes[0].dataset.file).then(v=>{const best=[...top].reverse().find(b=>v>2*b.dataset.rate); if(best&&best!==sizes[0]&&now===sizes[0]&&!want&&!job&&film.currentTime===0) stream(best,0,false)}).catch(()=>{});
+  }
 }
 </script>
 </body>

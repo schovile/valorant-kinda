@@ -44,6 +44,12 @@ plant library next to them, and there is no single command that rebuilds everyth
 The order was: download imagery (`hima_full.py`, `hima_lapse.py`, `s2mos.py`), build the renderers
 (`build_*.sh`), grow the plants (`gen_all.sh`), render the shots (`runlist.sh` works through `queue.txt` and picks up where it stopped), finish them
 (`reef_finish.py`, `dayfin.py`, `nightfin.py`), then `edit.py` and `sound.py`.
+
+`edit.py` can write the film in parts (`film/m0.mkv`, `film/m1.mkv`, ... with a first and last frame), so finished
+stretches can be edited while later shots still render. `deliver.sh` joins the parts with the sound and makes every
+delivered version: a 1080p file to keep, and three sizes for the web page in `page/` (480p and 720p H.264, 1080p AV1).
+`page/build.py` then takes the chapter stills from the film and writes the page. The player starts with a size that fits
+the connection, steps down when playback stalls, and shows its progress while loading. The page text is in Indonesian.
 On a 4-core machine without a graphics card, rendering takes most of a day.
 
 ## Sources and credits

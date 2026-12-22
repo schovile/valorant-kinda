@@ -24,6 +24,10 @@ def pond_fields(L,j,close=11,med=5):
     for a,m,l in (('mvp','mwp','lensp'),('mvn','mwn','lensn')):
         x,y=_W.project(p+(L[a][...,:3].reshape(-1,3)[ix.ravel()].reshape(h,w,3) if a in L else 0),j[m],j[l],j); r.append(np.ascontiguousarray(np.stack([x-X,y-Y],-1),'f4'))
     return zz,r[0],r[1]
+def pond_calm(L,j):
+    """still, blurred ground of the bank and the surroundings of the animal (see finish.CALM)"""
+    z=L['Depth'][...,0]; h,w=z.shape; d,o=dirs(j); up_=uniform_filter((o+d*z[...,None])[...,2],7); R=np.abs(1/np.maximum(z,.02)-1/j['fo'])*j['ap']*w/2/(j['sensor']/2/j['lens'])*.5
+    an=sum(np.abs(L[k][...,:3]).max(-1) for k in ('mvp','mvn') if k in L)>1e-5; live=np.clip(uniform_filter(maximum_filter(an.astype('f4'),49),15),0,1); still=uniform_filter(sm(.0015,.006,up_)*sm(2.,4.,R),9)*(1-live); return still.astype('f4'),live.astype('f4')
 def clean_depth(L):
     with LK: m=oidn.denoise(np.repeat(np.clip(L['Mist'],0,1),3,-1),L.get('Denoising Albedo'),L.get('Denoising Normal'),hdr=False)[...,0]
     L['Depth']=(np.clip(m,0,1)**2*MISTD)[...,None].astype('f4'); return L['Depth'][...,0]
@@ -64,9 +68,12 @@ class Drips:
 def shot(name,src=None):
     """grade, particle overlay, exposure, first/last"""
     src=src or name
-    if name=='s07': _F.read=water_read; _W.fields=pond_fields
+    if name=='s07': _F.read=water_read; _W.fields=pond_fields; _F.CALM=pond_calm
     if name=='s07':
-        g=grade_(FISH_SUN,.2,.030,9.,6.,HERD_GLOW,HERD_BASE,40,.40,.7); dr=Drips(track(src,'drip'),5.2); mo=Motes(700,(5,5,1.6),5,.0011,.05); fl=lambda x:-.17*(x-.1) if x>.1 else 0.
+        gb=grade_(FISH_SUN,.2,.030,9.,6.,HERD_GLOW,HERD_BASE,40,.40,.7)
+        def g(L,j):
+            c=L['Combined'].copy(); e=np.maximum(c[...,1]-1.02*c[...,0],0)*(L['Depth'][...,0]<8); c[...,1]-=.6*e; c[...,0]+=.15*e; return gb(dict(L,Combined=c),j)      # the water plants at the rock: olive instead of bright green
+        dr=Drips(track(src,'drip'),5.2); mo=Motes(700,(5,5,1.6),5,.0011,.05); fl=lambda x:-.17*(x-.1) if x>.1 else 0.
         fl=lambda x:0. if x>.05 else .05*(.05-x)
         def over(o,z,j): dr.draw(o,z,j,np.array([1.6,1.35,1.0]),fl); mo.draw(o,z,j,FISH_SUN,np.array([1.3,.95,.6]),1.2,gain=.30)
         return g,over,.85

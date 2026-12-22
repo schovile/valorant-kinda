@@ -146,6 +146,13 @@ def layers(name,L,j,names):
     if name in PRE: f,names=PRE[name]; G=f(G,L['Depth'][...,0],j)
     return G,names
 # ---------------------------------------------------------------- drivers
+def stalks(L,j,r=7):
+    """warp.fields for thin, sharp stalks in front of a plain dark background: every pixel of a stalk lends its depth and motion r px around, which closes the gaps in the depth of a 2 px stalk"""
+    fo,ap=j.get('fo'),j.get('ap',0.); z=np.minimum(np.ascontiguousarray(L['Depth'][...,0],'f4'),2000.); h,w=z.shape; f=w/2/(j['sensor']/2/j['lens']); R=np.full((h,w),2.,'f4')
+    if fo: R=np.clip(np.abs(1/np.maximum(z,.02)-1/fo)*ap*f*.5+2.,2.,32.).astype('f4')
+    R=warp._reach(z,R); R=np.where(R>0,np.maximum(R,r),0).astype('f4'); zz,ix=warp._spread(z,R,warp._levels(float(R.max()))); d,o=warp.dirs(j); p=o+d*zz[...,None]; Y,X=np.mgrid[0:h,0:w].astype('f8'); q=[]
+    for a,m,l in (('mvp','mwp','lensp'),('mvn','mwn','lensn')): x,y=warp.project(p+(L[a][...,:3].reshape(-1,3)[ix.ravel()].reshape(h,w,3) if a in L else 0),j[m],j[l],j); q.append(np.ascontiguousarray(np.stack([x-X,y-Y],-1),'f4'))
+    return zz,q[0],q[1]
 def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=True):
     """layers at `fps` -> temporal clean-up -> exact in-betweens at 24 fps -> emit(i,G,alpha,z,j)"""
     from earth import writer
@@ -153,7 +160,7 @@ def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=T
     def load(n):
         L,j=read(n if isinstance(n,str) else P(n)); G,_=layers(name,L,j,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4')
         if name=='s10' and 'fo' not in j: j['fo']=float(np.linalg.norm(np.array(j['contact'])-np.array(j['mw'])[:3,3])); j['ap']=j['lens']/3200
-        return warp.Frame(np.concatenate([G[q] for q in out_]+[a,L['Depth'][...,:1]],-1).astype('f4'),j,warp.fields(L,j))
+        return warp.Frame(np.concatenate([G[q] for q in out_]+[a,L['Depth'][...,:1]],-1).astype('f4'),j,(stalks if name=='s11' else warp.fields)(L,j))
     def send(i,A,g,j,m):
         if frames is not None and i not in frames: return
         z=big(np.ascontiguousarray(A[...,C+1]),W0,H0,0); A=warp.shutter(A[...,:C+1],g,m/R,.5); A=up(A,W0,H0,.30); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(out_)},np.clip(A[...,C:],0,1),z,j,j['t'])

@@ -56,6 +56,10 @@ class Breath:
         if not g.any(): return
         a=a[g]; P=np.array([tipf(q) for q in s.t0[g]]); d=np.array(dirw)/np.linalg.norm(dirw); sd=np.cross(d,[0,0,1.]); sd/=np.linalg.norm(sd); up_=np.cross(sd,d); k=(1-np.exp(-a*1.7))/1.7; p=P+s.o[g]+(s.v[g][:,:1]*d+s.v[g][:,1:2]*sd+s.v[g][:,2:]*up_)*k[:,None]+np.array([0,0,.10])*a[:,None]**1.4+.05*np.sin(s.ph[g]+a[:,None]*2.2)*a[:,None]; M=np.array(j['mw']); q=(p-M[:3,3])@M[:3,:3]; dd=-q[:,2]; w,h=j['w'],j['h']; f=w/2/(j['sensor']/2/j['lens']); x,y=w/2+q[:,0]/dd*f,h/2-q[:,1]/dd*f; r=(.045+.17*a**.75)*s.r[g]/dd*f; e=gain*.030*np.clip(a/.10,0,1)*(1-a/s.life[g])**1.6*(.12/(.045+.17*a**.75))**1.0
         l=np.zeros_like(o); splats(l,x,y,r,e*col[0],e*col[1],e*col[2],1.0); o+=l
+def inside(f,D):
+    """0 where the previous frame ends, 1 from D px further in: what has just come into the picture has no past to average, and without this ramp each new strip keeps its own value (vertical lines)"""
+    h,w=f.shape[:2]; y,x=np.mgrid[0:h,0:w].astype('f4'); u,v=x+f[...,0],y+f[...,1]; q=np.clip(np.minimum(np.minimum(u,w-1-u),np.minimum(v,h-1-v))/D,0,1); return q*q*(3-2*q)
+CALM=None      # CALM(L,j) -> (still, live): still = 1 where nothing moves by itself and the picture is out of focus, live = 1 near moving bodies
 def play(name,first,last,grade,over=None,k=.55,slack=1.25,shutter=.25,ev=.8,outfile=None,frames=None,size=(1920,1080),post=None):
     """grade(L,j)->linear rgb at 12 fps; over(o,z,j) draws particles at 24 fps; frames: only return these 24 fps frames"""
     from sea import tone
@@ -71,10 +75,15 @@ def play(name,first,last,grade,over=None,k=.55,slack=1.25,shutter=.25,ev=.8,outf
         else: out[i]=o
     for n in range(first,last-1):
         if n+3<last: fut[n+3]=pool.submit(load,n+3)
-        L2,j2,fl2,g2=fut.pop(n+1).result(); z,z2=L['Depth'][...,:1].astype('f4'),L2['Depth'][...,:1].astype('f4'); r2=taa(g2.astype('f4'),r,fl2[1],k,slack); i=(n-first)*2; emit(i,r,z[...,0],j,fl[2],fl[0])
+        L2,j2,fl2,g2=fut.pop(n+1).result(); z,z2=L['Depth'][...,:1].astype('f4'),L2['Depth'][...,:1].astype('f4'); r2=taa(g2.astype('f4'),r,fl2[1],k,slack); i=(n-first)*2
+        if CALM: s_=(CALM(L2,j2)[0]*inside(fl2[1],40))[...,None]; r2=np.ascontiguousarray(r2*(1-s_)+taa(g2.astype('f4'),r,fl2[1],.86,1e4)*s_,'f4')      # blurred still ground: average over many frames
+        emit(i,r,z[...,0],j,fl[2],fl[0])
         if frames is None or i+1 in frames:
             hp=warp.halfpath(D,name,n)
-            if hp: H,jh,fh,gh=load(hp); emit(i+1,taa(gh.astype('f4'),r,fh[1],k,slack),H['Depth'][...,0].astype('f4'),jh,fh[2]*2,fh[0])
+            if hp:
+                H,jh,fh,gh=load(hp); x=taa(gh.astype('f4'),r,fh[1],k,slack)
+                if CALM: w_=CALM(H,jh)[1][...,None]; q,_,_=warp.middle(warp.Frame(np.concatenate([r,z],-1),j,fl),warp.Frame(np.concatenate([r2,z2],-1),j2,fl2),.5); x=np.ascontiguousarray(x*w_+q[...,:3]*(1-w_),'f4')      # the true in-between only where something moves, the rest is calmer computed
+                emit(i+1,x,H['Depth'][...,0].astype('f4'),jh,fh[2]*2,fh[0])
             else: q,g_,m=warp.middle(warp.Frame(np.concatenate([r,z],-1),j,fl),warp.Frame(np.concatenate([r2,z2],-1),j2,fl2),.5); emit(i+1,np.ascontiguousarray(q[...,:3]),q[...,3],lerpcam(j,j2,.5),m,g_)
         L,j,fl,g,r=L2,j2,fl2,g2,r2
         if n%10==0: print(name,n,'/',last,round((time.time()-t0)/(n-first+1),2),'s per step',flush=True)

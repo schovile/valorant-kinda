@@ -36,7 +36,7 @@ class Drips:
         n=tr(0.).shape[0]
         for i in range(n):
             t=r.uniform(-.4,.2)
-            while t<T: k=.35+6.*math.exp(-max(t-.9,0)/.9)*(t>.25)+(1. if t<.25 else 0); t+=r.exponential(1/k); s.e.append((t,i,r.normal(0,.010,3),r.normal(0,.05,3),r.uniform(.0008,.0019),.30*r.uniform(.3,1.4)))
+            while t<T: k=.15+2.6*math.exp(-max(t-.9,0)/.9)*(t>.25)+(.4 if t<.25 else 0); t+=r.exponential(1/k); s.e.append((t,i,r.normal(0,.010,3),r.normal(0,.05,3),r.uniform(.0008,.0019),.30*r.uniform(.3,1.4)))
         s.tr=tr
     def draw(s,o,z,j,col,floor):
         t=j['t']; M=np.array(j['mw']); w,h=j['w'],j['h']; f=w/2/(j['sensor']/2/j['lens']); X=[];Y=[];R=[];E=[]
@@ -49,7 +49,7 @@ class Drips:
                 if p[2]<floor(p[0]): break
                 c=(p-M[:3,3])@M[:3,:3]; d=-c[2]; x,y=w/2+c[0]/d*f,h/2-c[1]/d*f
                 if d<.1 or not(1<x<w-2 and 1<y<h-2) or z[int(y),int(x)]<np.linalg.norm(c)-.03: continue
-                X.append(x);Y.append(y);R.append(max(r/d*f,.75));E.append(b*min(1,(r/d*f/.75)**2)/(7 if a<=0 else 3.2))
+                X.append(x);Y.append(y);R.append(max(r/d*f,.75));E.append(b*min(1,(r/d*f/.75)**2)*(.05 if a<=0 else .15))
         if X: X,Y,R,E=(np.array(q,'f8') for q in (X,Y,R,E)); splats(o,X,Y,R+.35,E*col[0],E*col[1],E*col[2],.7)
 def shot(name,src=None):
     """grade, particle overlay, exposure, first/last"""

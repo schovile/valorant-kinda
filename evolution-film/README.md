@@ -20,9 +20,9 @@ Everything is computed. No footage and no AI image or video generator was used.
 | s08b | T. rex in the mist | `rexshot.py`, `trex.py`, `dayfin.py` |
 | s08c | The light of the impact arrives | `rexclose.py`, `nightfin.py` |
 | s09 | Woolly mammoths in a blizzard | `mammoth.py`, `blizzard.py`, `dayfin.py` |
-| s10 | Flint sparks over dry grass | `fireshots.py`, `man.py`, `people.py`, `nightfin.py` |
-| s11 | The ember is blown into flame | `fireshots.py`, `flame.py`, `burn.py`, `nightfin.py` |
-| s12 | The band around the fire under the Milky Way | `camp.py`, `sky.py`, `skymap.py`, `nightfin.py` |
+| s10 | Flint sparks over dry grass | `fireshots.py`, `man.py`, `people.py`, `handskin.py`, `nightfin.py` |
+| s11 | The ember is blown into flame | `fireshots.py`, `lashes.py`, `flame.py`, `burn.py`, `nightfin.py` |
+| s12 | The band around the fire under the Milky Way | `camp.py`, `shrubs.py`, `sky.py`, `skymap.py`, `nightfin.py` |
 
 `edl.py` is the timeline that both `edit.py` (picture) and `sound.py` (score and sound design) follow.
 
@@ -40,7 +40,7 @@ Everything is computed. No footage and no AI image or video generator was used.
 The scripts are kept as they were used: they expect the downloaded source data and the generated
 plant library next to them, and there is no single command that rebuilds everything.
 The order was: download imagery (`hima_full.py`, `hima_lapse.py`, `s2mos.py`), build the renderers
-(`build_*.sh`), grow the plants (`gen_all.sh`), render the shots (`queue.txt`), finish them
+(`build_*.sh`), grow the plants (`gen_all.sh`), render the shots (`runlist.sh` works through `queue.txt` and picks up where it stopped), finish them
 (`reef_finish.py`, `dayfin.py`, `nightfin.py`), then `edit.py` and `sound.py`.
 On a 4-core machine without a graphics card, rendering takes most of a day.
 

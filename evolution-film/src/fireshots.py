@@ -24,7 +24,14 @@ def camp_ground(rng,size=1.7,n=420,litter=2600,twigs=90,stones=170,clear=.0):
         if np.hypot(x,y)<max(clear,.10): continue
         inst(rk,(x,y,float(hz(x,y))+.001),tuple(rng.uniform(0,6.28,3)),float(rng.lognormal(-4.6,.55)))
     return hz,rk
+def noend(P,R,rel,reach=9.,lim=.972):
+    """drop strands that point straight at the camera at some moment: seen end-on they render as bright specks"""
+    d=P[:,-1]-P[:,0]; d/=np.linalg.norm(d,axis=1)[:,None]; c=P.mean(1); w=np.zeros(len(P))
+    for q in rel: v=q-c; v/=np.linalg.norm(v,axis=1)[:,None]; w=np.maximum(w,np.abs((d*v).sum(1)))
+    k=(w<lim)&(np.linalg.norm(P,axis=2).max(1)<reach); return P[k],R[k]
 # ------------------------------------------------------------------ shot 10
+def cam10(t): k=float(sm(-.8,5.4,t)); return np.array([.135-.085*k,-.515+.095*k,.225+.015*k])
+def cam11(t): k=float(sm(-1.5,7.5,t)); return np.array([-.70+.22*k,-.86-.01*k,.965+.040*k])
 HL,HR=(.049,.036,.025),(.044,.032,.023); LH=((-.66,-.66,-.05),(-.50,.25,.80)); RH=((.48,-.62,-.52),(.72,.28,-.52)); STRIKES=(.55,1.35,2.15)
 def strike(t):
     """right-hand stone offset: lift, fast glancing blow, follow through"""
@@ -48,16 +55,16 @@ def pose10(m,t):
 def reset10(w,h,spp,threads):
     s=reset(w,h,spp,threads,3); batch.aov_setup(); vl=s.view_layers[0]; vl.cycles.denoising_store_passes=True; s.cycles.use_denoising=False; return s,vl
 def build10(w,h,spp,threads=4):
-    s,vl=reset10(w,h,spp,threads); [vl.lightgroups.add(name=n) for n in ('moon','spark','ember')]; rng=np.random.default_rng(6); m=Man(TG(),3,lambda m:pose10(m,0),head_level=2,hair=500,kids=26,beard=900,bkids=14,pelt=5200,pkids=13,arm=7000,hair_rad=.00007); fm=flintmat(col=(.115,.105,.095)); batch.aov_material(fm); st=[]
+    s,vl=reset10(w,h,spp,threads); [vl.lightgroups.add(name=n) for n in ('moon','spark','ember')]; rng=np.random.default_rng(6); m=Man(TG(),3,lambda m:pose10(m,0),head_level=2,hair=500,kids=26,beard=900,bkids=14,pelt=5200,pkids=13,arm=7000,hair_rad=.00007,hand_level=4); fm=flintmat(col=(.115,.105,.095)); batch.aov_material(fm); st=[]
     for sd,g,sz,sn in (('L',m.gl,HL,3),('R',m.gr,HR,8)): v,F=flint(sn,np.array(sz)*1.12); o=qmesh('fl'+sd,v,F,None,fm); st.append((o,v,sd,g))
-    P,R=straw(3400,rng,(0,-.02,0)); sm_=strawmat(); curves('straw',P,R,sm_); P,R=straw(1500,rng,(0,-.02,.004),R=.030,h=.020,L_=(.02,.06),fluff=2.2); curves('fuzz',P,R*.42,strawmat('fuzz',(.46,.33,.17)))
+    r10=[cam10(t) for t in np.linspace(0,5.3,12)]; P,R=noend(*straw(3400,rng,(0,-.02,0)),r10); sm_=strawmat(); curves('straw',P,R,sm_); P,R=noend(*straw(1500,rng,(0,-.02,.004),R=.030,h=.020,L_=(.02,.06),fluff=2.2),r10); curves('fuzz',P,R*.42,strawmat('fuzz',(.46,.33,.17)))
     def em(N,L,b): n=N_(N,L); P_=n('TexCoord').outputs['Object']; r=n.rng(n.noise(P_,210,5,.7),.42,.62); e=n('Emission',i={'Color':n.ramp(r,[(0,(1,.06,.004)),(.6,(1,.22,.02)),(1,(1,.50,.12))]),'Strength':n.math('MULTIPLY',n.math('POWER',r,2.),900.)}); L.new(e.outputs[0],[q for q in N if q.type=='OUTPUT_MATERIAL'][0].inputs[0])
     P,R=straw(420,rng,(.002,-.026,.010),R=.0115,h=.010,L_=(.008,.024),fluff=2.); e_=curves('coal',P,R*.55,nodemat('coal',em)); e_.lightgroup='ember'; camp_ground(rng,clear=.10)
     area((-.55,.95,1.05),(0,.1,.15),.35,34.,(.40,.58,1.),'moon'); area((.9,.35,.9),(0,.1,.15),.5,7.,(.42,.60,1.),'moon'); area((-.7,-.9,.75),(0,0,.12),.7,2.6,(.38,.55,1.),'moon'); sp_=point((0,-.03,.125),.010,2.4,(1,.62,.25),'spark'); em_=point((.002,-.028,.030),.012,.35,(1,.30,.06),'ember'); wd=world((.05,.08,.15),.05); wd.lightgroup='moon'; c=cam((-.16,-.52,.27),(0,.03,.12),50,fstop=3.2,focus=.55); passes(); s.cycles.use_light_tree=True
     def pose(t):
         pose10(m,t); m.set(yaw=0,pitch=12)
         for o,v,sd,g in st: M_=stone_world(m.b,sd,g); o.matrix_world=Matrix(M_.tolist()); g['w']=v@M_[:3,:3].T+M_[:3,3]
-        sp_.location=V(m.contact+np.array([.0,-.022,-.018])); k=float(sm(-.8,5.4,t)); p=V((.135-.085*k,-.515+.095*k,.225+.015*k)); f=float(sm(2.2,3.6,t)); a=V((.0,.012-.020*f,.118-.062*f)); c.location=p; c.rotation_euler=(a-p).to_track_quat('-Z','Y').to_euler(); c.data.lens=46+9*k; ft=m.contact*(1-f)+np.array([0,-.03,.02])*f; c.data.dof.focus_distance=float((V(ft)-p).length)
+        sp_.location=V(m.contact+np.array([.0,-.022,-.018])); k=float(sm(-.8,5.4,t)); p=V(cam10(t)); f=float(sm(2.2,3.6,t)); a=V((.0,.012-.020*f,.118-.062*f)); c.location=p; c.rotation_euler=(a-p).to_track_quat('-Z','Y').to_euler(); c.data.lens=46+9*k; ft=m.contact*(1-f)+np.array([0,-.03,.02])*f; c.data.dof.focus_distance=float((V(ft)-p).length)
     return s,c,pose,m.movers()+[(o,(lambda g=g:g['w'])) for o,v,sd,g in st],m
 # ------------------------------------------------------------------ shot 11
 EX=lambda n:H.toz(H.target('expression/units/african/'+n)); TX=lambda n:H.toz(H.target(n))
@@ -80,8 +87,8 @@ def pose11(m,t):
     bl=sum(math.exp(-((t-q)/.055)**2) for q in (.28,2.25,4.75)); wd=float(sm(3.55,3.85,t)); dn=.34*(1-wd); W={'mouth-pursing':.85*blow,'mouth-protusion':.55*blow,'mouth-open':.10+.05*(1-blow)+.12*wd*(1-float(sm(4.6,5.6,t))),'mouth-corner-puller':.55*float(sm(4.5,5.6,t)),'eyebrows-left-down':.45*blow*(1-wd),'eyebrows-right-down':.45*blow*(1-wd),'eyebrows-left-up':.55*wd,'eyebrows-right-up':.50*wd,'eyebrows-left-inner-up':.30*wd,'eyebrows-right-inner-up':.35*wd,'eye-left-opened-up':.45*wd,'eye-right-opened-up':.45*wd}; cl=min(dn+.10*blow+bl,1.); W['eye-left-closure']=cl; W['eye-right-closure']=cl; b.shape=sum(w*m.ex[n] for n,w in W.items())+m.ck*.8*blow; b.fk(); m.mouth=b.at('jaw',True)
     m.look=c+np.array([0,.0,.02+.075*fire])
 def build11(w,h,spp,threads=4):
-    s,vl=reset10(w,h,spp,threads); s.render.film_transparent=True; [vl.lightgroups.add(name=n) for n in ('moon','ember','fireA','fireB')]; rng=np.random.default_rng(7); m=Man(TG(),3,lambda m:pose11(m,0),head_level=3,hair=1150,kids=42,beard=1500,bkids=26,pelt=5200,pkids=18,arm=5000,hair_len=(.09,.22),hair_rad=.000105,wrinkle=.60,pelt_rad=.00012); c0=nest11(0)
-    P,R=straw(2300,rng,(0,0,-.022),R=.052,h=.036,L_=(.04,.12)); P2,R2=straw(1500,rng,(0,0,-.012),R=.028,h=.022,L_=(.02,.055),fluff=2.2); ng=[(curves('straw',P,R,strawmat()),P),(curves('fuzz',P2,R2*.42,strawmat('fuzz',(.46,.33,.17))),P2)]
+    s,vl=reset10(w,h,spp,threads); s.render.film_transparent=True; [vl.lightgroups.add(name=n) for n in ('moon','ember','fireA','fireB')]; rng=np.random.default_rng(7); m=Man(TG(),3,lambda m:pose11(m,0),head_level=3,hair=1150,kids=42,beard=1500,bkids=26,pelt=5200,pkids=18,arm=5000,hair_len=(.09,.22),hair_rad=.000105,wrinkle=.60,pelt_rad=.00012,hand_level=3); c0=nest11(0)
+    r11=[cam11(t)-nest11(t) for t in np.linspace(0,6.5,14)]; P,R=noend(*straw(2300,rng,(0,0,-.022),R=.052,h=.036,L_=(.04,.12)),r11,.092); P2,R2=noend(*straw(1500,rng,(0,0,-.012),R=.028,h=.022,L_=(.02,.055),fluff=2.2),r11); ng=[(curves('straw',P,R,strawmat()),P),(curves('fuzz',P2,R2*.42,strawmat('fuzz',(.46,.33,.17))),P2)]
     def em(N,L,b): n=N_(N,L); P_=n('TexCoord').outputs['Object']; r=n.rng(n.noise(P_,190,5,.7),.42,.62); e=n('Emission',i={'Color':n.ramp(r,[(0,(1,.06,.004)),(.6,(1,.22,.02)),(1,(1,.50,.12))]),'Strength':n.math('MULTIPLY',n.math('POWER',r,2.),700.)}); L.new(e.outputs[0],[q for q in N if q.type=='OUTPUT_MATERIAL'][0].inputs[0])
     P3,R3=straw(520,rng,(0,0,-.002),R=.016,h=.014,L_=(.010,.030),fluff=2.); e_=curves('coal',P3,R3*.55,nodemat('coal',em)); e_.lightgroup='ember'; ng.append((e_,P3)); mv=[]
     for o,_ in ng: batch.aov_material(o.data.materials[0])
@@ -89,7 +96,7 @@ def build11(w,h,spp,threads=4):
     def pose(t):
         pose11(m,t); m.set(look=m.look); ct=nest11(t); mv[:]=[]
         for o,P in ng: q=P.reshape(-1,3)+ct; o.data.points.foreach_set('position',q.astype('f4').ravel()); o.data.update_tag(); mv.append(q)
-        e1.location=V(ct+np.array([0,-.004,.022])); fA.location=V(ct+np.array([-.018,-.012,.085])); fB.location=V(ct+np.array([.020,.012,.135])); k=float(sm(-1.5,7.5,t)); p=V((-.70+.22*k,-.86-.01*k,.965+.040*k)); a=V((-.016+.008*k,-.105,.957+.010*k)); c.location=p; c.rotation_euler=(a-p).to_track_quat('-Z','Y').to_euler(); c.data.lens=48+7*k; ey=(m.b.at('eye.R')+m.b.at('eye.L'))/2; c.data.dof.focus_distance=float((V(ey)-p).length)-.012
+        e1.location=V(ct+np.array([0,-.004,.022])); fA.location=V(ct+np.array([-.018,-.012,.085])); fB.location=V(ct+np.array([.020,.012,.135])); k=float(sm(-1.5,7.5,t)); p=V(cam11(t)); a=V((-.016+.008*k,-.105,.957+.010*k)); c.location=p; c.rotation_euler=(a-p).to_track_quat('-Z','Y').to_euler(); c.data.lens=48+7*k; ey=(m.b.at('eye.R')+m.b.at('eye.L'))/2; c.data.dof.focus_distance=float((V(ey)-p).length)-.012
     return s,c,pose,m.movers()+[(o,(lambda i=i:mv[i])) for i,(o,_) in enumerate(ng)],m
 def layers(L,names):
     from oidn import denoise

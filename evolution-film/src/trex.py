@@ -6,15 +6,18 @@ def load_dino(name,length,axis=0,flip=False,merge=1e-6):
     o=gso(name); me=o.data; bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=merge); bm.to_mesh(me); bm.free()
     n=len(me.vertices); co=np.empty(n*3,'f4'); me.vertices.foreach_get('co',co); co=co.reshape(-1,3).astype('f8'); mn,mx=co.min(0),co.max(0); k=length/(mx-mn)[axis]; co=(co-np.array([(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,mn[2]]))*k
     if flip: co=co*np.array([-1,-1,1])
-    me.vertices.foreach_set('co',co.astype('f4').ravel()); me.update()
+    me.vertices.foreach_set('co',co.astype('f4').ravel()); setrest(me,co); me.update()
     for p in me.polygons: p.use_smooth=True
     return o,co
+def setrest(me,co):
+    """remember the undeformed position of every vertex, so that procedural skin detail stays glued to the body"""
+    a=me.attributes.get('rest') or me.attributes.new('rest','FLOAT_VECTOR','POINT'); a.data.foreach_set('vector',np.asarray(co,'f4').ravel())
 def skin(name,tex,scale_bump=.012,rough=.52,tint=(1,1,1),micro=55.,sss=.04,sat=1.,val=1.,wet=0.):
     m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; L=nt.links; b=N['Principled BSDF']; t=N.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(tex); t.interpolation='Cubic'
     hs=N.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value=sat; hs.inputs['Value'].default_value=val; L.new(t.outputs[0],hs.inputs['Color']); mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; L.new(hs.outputs[0],mx.inputs[6]); mx.inputs[7].default_value=(*tint,1); L.new(mx.outputs[2],b.inputs['Base Color'])
-    bw=N.new('ShaderNodeRGBToBW'); L.new(t.outputs[0],bw.inputs[0]); tc=N.new('ShaderNodeTexCoord'); vo=N.new('ShaderNodeTexVoronoi'); vo.feature='DISTANCE_TO_EDGE'; vo.inputs['Scale'].default_value=micro; L.new(tc.outputs['UV'],vo.inputs['Vector']) if False else L.new(tc.outputs['Object'],vo.inputs['Vector'])
+    bw=N.new('ShaderNodeRGBToBW'); L.new(t.outputs[0],bw.inputs[0]); tc=N.new('ShaderNodeAttribute'); vo=N.new('ShaderNodeTexVoronoi'); vo.feature='DISTANCE_TO_EDGE'; vo.inputs['Scale'].default_value=micro; tc.attribute_name='rest'; L.new(tc.outputs['Vector'],vo.inputs['Vector'])
     pw=N.new('ShaderNodeMath'); pw.operation='POWER'; pw.inputs[1].default_value=.35; L.new(vo.outputs[0],pw.inputs[0]); b1=N.new('ShaderNodeBump'); b1.inputs['Strength'].default_value=.55; b1.inputs['Distance'].default_value=scale_bump*3.2; L.new(bw.outputs[0],b1.inputs['Height']); b2=N.new('ShaderNodeBump'); b2.inputs['Strength'].default_value=.30; b2.inputs['Distance'].default_value=.006; L.new(pw.outputs[0],b2.inputs['Height']); L.new(b1.outputs[0],b2.inputs['Normal']); L.new(b2.outputs[0],b.inputs['Normal'])
-    no=N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=1.7; no.inputs['Detail'].default_value=3; L.new(tc.outputs['Object'],no.inputs['Vector']); mr=N.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.3; mr.inputs[2].default_value=.7; mr.inputs[3].default_value=rough-.14-wet; mr.inputs[4].default_value=rough+.12-wet; L.new(no.outputs[0],mr.inputs[0]); L.new(mr.outputs[0],b.inputs['Roughness'])
+    no=N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=1.7; no.inputs['Detail'].default_value=3; L.new(tc.outputs['Vector'],no.inputs['Vector']); mr=N.new('ShaderNodeMapRange'); mr.inputs[1].default_value=.3; mr.inputs[2].default_value=.7; mr.inputs[3].default_value=rough-.14-wet; mr.inputs[4].default_value=rough+.12-wet; L.new(no.outputs[0],mr.inputs[0]); L.new(mr.outputs[0],b.inputs['Roughness'])
     b.inputs['Subsurface Weight'].default_value=sss; b.inputs['Subsurface Radius'].default_value=(.12,.04,.02); b.inputs['Specular IOR Level'].default_value=.45; return m
 class Spine:
     """bend a mesh along its own centre line. curvature is given per control station as (yaw,pitch,roll) in degrees accumulated away from the pelvis"""
@@ -42,7 +45,7 @@ def longtail(co,x0=2.6,grow=.52,slim=.93):
 class Rex:
     ST=[-6.2,-4.7,-4.1,-3.5,-2.9,-2.0,-1.0,0.,1.0,2.2,3.4,4.9,7.9]
     def __init__(s,sub=2):
-        s.o,s.co=load_dino('Dino_3',12.); s.co=longtail(s.co); s.o.data.vertices.foreach_set('co',s.co.astype('f4').ravel()); s.o.data.update(); s.o.data.materials.clear(); s.o.data.materials.append(skin('rex',D+'dl/gso/Dino_3/texture.png',rough=.50,tint=(.86,.80,.70),sat=.80,micro=9.,wet=.02)); s.sp=Spine(s.co,s.ST,([-6,-4.3,-3.3,-2.4,2.2,3.0,6],[2.9,3.1,2.9,2.75,2.75,2.5,3]),0.,(2.3,3.0),(-2.7,2.3))
+        s.o,s.co=load_dino('Dino_3',12.); s.co=longtail(s.co); s.o.data.vertices.foreach_set('co',s.co.astype('f4').ravel()); setrest(s.o.data,s.co); s.o.data.update(); s.o.data.materials.clear(); s.o.data.materials.append(skin('rex',D+'dl/gso/Dino_3/texture.png',rough=.50,tint=(.86,.80,.70),sat=.80,micro=9.,wet=.02)); s.sp=Spine(s.co,s.ST,([-6,-4.3,-3.3,-2.4,2.2,3.0,6],[2.9,3.1,2.9,2.75,2.75,2.5,3]),0.,(2.3,3.0),(-2.7,2.3))
         m=s.o.modifiers.new('s','SUBSURF'); m.levels=0; m.render_levels=sub
     def set(s,head_yaw=0,head_pitch=0,head_roll=0,tail_yaw=0,tail_pitch=0,breath=0,root=(0,0,0)):
         z=np.zeros(13); y=z.copy(); p=z.copy(); r=z.copy(); y[:6]=np.array([1,1,.82,.52,.24,.05])*head_yaw; p[:6]=np.array([1,1,.70,.40,.16,.03])*head_pitch; r[:6]=np.array([1,1,.6,.25,.05,0])*head_roll; y[8:]=np.array([.04,.18,.42,.72,1.])*tail_yaw; p[8:]=np.array([.03,.14,.36,.68,1.])*tail_pitch

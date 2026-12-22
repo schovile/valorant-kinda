@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>From cell to fire</title>
+<meta name="claude:search" content="Short computer-generated film about evolution: Earth from space, a zoom into the ocean, the first cells, jellyfish, trilobites and a shark on the sea floor, a fish walking ashore, Triceratops and Tyrannosaurus, the asteroid impact, mammoths in a blizzard, and early humans making the first fire. With chapters, making-of notes and credits.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Figtree:wght@400;500&display=swap">
+<style>
+:root{--ground:#141a19;--raised:#1d2524;--line:#33403e;--ink:#e8e4da;--soft:#aeb5ad;--sea:#9cc4ba;--serif:"Newsreader",Georgia,"Times New Roman",serif;--sans:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;--side:clamp(1rem,4vw,3.5rem)}
+*{box-sizing:border-box}
+html{background:var(--ground);color:var(--ink);-webkit-text-size-adjust:100%}
+body{margin:0;font:400 1.0625rem/1.6 var(--sans)}
+.screen{background:#000}
+.screen video{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:min(88vh,62rem);margin:0 auto;background:#000}
+main{padding:clamp(1.75rem,4vw,3.25rem) 0 4rem}
+.wide{max-width:78rem;margin:0 auto;padding:0 var(--side)}
+h1{font:300 clamp(2.4rem,6vw,4.4rem)/1.04 var(--serif);letter-spacing:-.018em;margin:0;text-wrap:balance}
+.lead{max-width:38rem;margin:1rem 0 0;font-size:clamp(1.0625rem,1.6vw,1.2rem);color:var(--soft);text-wrap:pretty}
+h2{font:400 clamp(1.5rem,2.6vw,2rem)/1.2 var(--serif);margin:0 0 1.1rem}
+section{margin-top:clamp(2.5rem,5vw,4rem)}
+.strip{list-style:none;margin:0;padding:.25rem var(--side) 1.25rem;display:grid;grid-auto-flow:column;grid-auto-columns:clamp(13.5rem,24vw,18rem);gap:1rem;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--side);scrollbar-color:var(--line) transparent}
+.strip li{scroll-snap-align:start}
+.strip button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;column-gap:.75rem;width:100%;cursor:pointer;border-radius:.375rem;-webkit-tap-highlight-color:transparent}
+.strip img{grid-column:1/-1;display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:.375rem;background:var(--raised);outline:2px solid transparent;outline-offset:3px;transition:outline-color .15s}
+.strip .n{margin-top:.8rem;font-weight:500}
+.strip .t{grid-column:2;grid-row:2;margin-top:.8rem;color:var(--soft);font-variant-numeric:tabular-nums}
+.strip .x{grid-column:1/-1;grid-row:3;color:var(--soft);font-size:.9375rem;line-height:1.45}
+.strip button:hover .n,.strip button[aria-current=true] .n{color:var(--sea)}
+.strip button[aria-current=true] img,.strip button:focus-visible img{outline-color:var(--sea)}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.75rem 2.5rem}
+dt{font-weight:500}
+dd{margin:.2rem 0 0;color:var(--soft);text-wrap:pretty}
+.credits{border-top:1px solid var(--line);padding-top:1.75rem;font-size:.9375rem;color:var(--soft)}
+.credits h2{color:var(--ink);font-size:1.35rem;margin-bottom:.7rem}
+.credits p{max-width:52rem;margin:0 0 .6rem}
+a{color:var(--sea)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="screen">
+  <video id="film" controls playsinline preload="metadata" poster="poster.jpg" width="1920" height="1080" aria-label="From cell to fire, the film">
+    <source src="film-av1.mp4" type='video/mp4; codecs="av01.0.08M.10, mp4a.40.2"'>
+    <source src="film-h264.mp4" type="video/mp4">
+    Your browser cannot play this video.
+  </video>
+</div>
+<main>
+  <header class="wide">
+    <h1>From cell to fire</h1>
+    <p class="lead">Four billion years in @@LENGTH@@: from Earth in space, down into the ocean where the first cells divide, to the night an early human blows an ember into flame. Best with headphones and the lights off.</p>
+  </header>
+  <section aria-labelledby="ch">
+    <h2 id="ch" class="wide">Chapters</h2>
+    <ul class="strip">
+      @@CARDS@@
+    </ul>
+  </section>
+  <section class="wide" aria-labelledby="how">
+    <h2 id="how">How it was made</h2>
+    <dl>
+      <div><dt>Computed, not filmed</dt><dd>Every frame is a simulation of light on 3D scenes built in code. No footage and no AI image or video generator was used.</dd></div>
+      <div><dt>The Earth</dt><dd>The planet and its clouds are satellite images from Himawari and Sentinel-2. The atoll at the end of the zoom is a real place in the Pacific.</dd></div>
+      <div><dt>The night sky</dt><dd>The Milky Way above the campfire is drawn from star counts of ESA’s Gaia space telescope.</dd></div>
+      <div><dt>Fire and smoke</dt><dd>Flames and smoke come from a 3D gas simulation, and they light the faces, hands and fur around them.</dd></div>
+      <div><dt>Fur and hair</dt><dd>The leading mammoth carries about 110,000 strands of wool. The man’s beard, brows and lashes are grown the same way.</dd></div>
+      <div><dt>Sound</dt><dd>Waves, wind, footsteps, growls and music are all synthesized. There are no recordings.</dd></div>
+    </dl>
+  </section>
+  <section class="wide credits" aria-labelledby="cr">
+    <h2 id="cr">Sources</h2>
+    <p>Himawari satellite imagery: Japan Meteorological Agency, via NOAA open data. Contains modified Copernicus Sentinel data 2026. Star counts: ESA/Gaia/DPAC.</p>
+    <p>Dinosaur and shark shapes start from Google Scanned Objects (CC BY 4.0), re-posed, rescaled and re-shaded. They are scans of toy figures, so check the rights of the original sculpts before any commercial use.</p>
+    <p>Human body model: MakeHuman and MPFB2 (CC0). Plants, rocks and corals: Infinigen (BSD-3). Path tracing: Blender Cycles.</p>
+  </section>
+</main>
+<script>
+{
+  const film=document.getElementById('film'), items=[...document.querySelectorAll('.strip button')], at=items.map(b=>+b.dataset.t);
+  const go=i=>{film.currentTime=at[i]+.02; film.play().catch(()=>{}); film.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+  items.forEach((b,i)=>b.addEventListener('click',()=>go(i)));
+  film.addEventListener('timeupdate',()=>{let k=-1; at.forEach((t,i)=>{if(film.currentTime>=t) k=i}); if(film.currentTime===0) k=-1; items.forEach((b,i)=>b.setAttribute('aria-current',i===k))});
+}
+</script>
+</body>
+</html>

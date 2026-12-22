@@ -12,6 +12,12 @@ EM=np.array([1.,.40,.085])
 def groups(L,names):
     a=L.get('Denoising Albedo'); n=L.get('Denoising Normal'); A=np.ascontiguousarray(np.clip(a[...,:3],0,1)) if a is not None else None; N=np.ascontiguousarray(n[...,:3]) if n is not None else None
     return {k:oidn.denoise(np.ascontiguousarray(L['Combined_'+k][...,:3].astype('f4')),A,N) for k in names}
+def cover(L):
+    """noise-free coverage of hair and fur against the sky"""
+    a=L['Combined'][...,3:4].astype('f4')
+    if a.min()>.999: return a
+    A,N=(np.ascontiguousarray(np.clip(L['Denoising Albedo'][...,:3],0,1)),np.ascontiguousarray(L['Denoising Normal'][...,:3])) if 'Denoising Albedo' in L else (None,None)
+    return np.clip(oidn.denoise(np.ascontiguousarray(np.repeat(np.clip(a,0,1),3,-1)),A,N)[...,:1],0,1)
 def rays(j,W,H):
     M=np.array(j['mw']); tx=j['sensor']/2/j['lens']; x=((np.arange(W)+.5)/W*2-1)*tx; y=(1-(np.arange(H)+.5)/H*2)*tx*H/W; X,Y=np.meshgrid(x,y); d=np.stack([X,Y,-np.ones_like(X)],-1); d/=np.linalg.norm(d,axis=-1,keepdims=True); return M[:3,3].astype('f8'),np.ascontiguousarray(d@M[:3,:3].T)
 def pix(p,j,W,H):
@@ -131,7 +137,7 @@ def driver(name,first,last,names,emit,fps,out,frames=None,k=.5,slack=1.2,alpha=T
     """layers at `fps` -> temporal clean-up -> exact in-betweens at 24 fps -> emit(i,G,alpha,z,j)"""
     from earth import writer
     P=lambda n:f'{D}out/{name}/{n:04d}.exr'; R=int(24/fps); ff=writer(out) if out else None; res={}; C=len(names)*3
-    def load(n): L,j=read(P(n)); G=groups(L,names); a=L['Combined'][...,3:4] if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4'); A=np.concatenate([G[q] for q in names]+[a],-1).astype('f4'); return A,L['Depth'][...,:1].astype('f4'),j,flows(L,j)
+    def load(n): L,j=read(P(n)); G=groups(L,names); a=cover(L) if alpha else np.ones(L['Combined'].shape[:2]+(1,),'f4'); A=np.concatenate([G[q] for q in names]+[a],-1).astype('f4'); return A,L['Depth'][...,:1].astype('f4'),j,flows(L,j)
     def send(i,A,z,j,m):
         if frames is not None and i not in frames: return
         A=mblur(A.astype('f4'),(m/R).astype('f4'),.5); A=up(A,W0,H0,.30); z=big(z[...,0].astype('f4'),W0,H0,0); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,C:],0,1),z,j,j['t'])
@@ -165,6 +171,6 @@ if __name__=='__main__':
         # python nightfin.py still s11 hum/s11_1.3.exr,hum/s11_4.4.exr out.png [t override]
         names,emit,al=stage(sys.argv[2]); ims=[]
         for i,p in enumerate(sys.argv[3].split(',')):
-            t0=time.time(); L,j=read(p); t=float(sys.argv[5].split(',')[i]) if len(sys.argv)>5 else j['t']; G=groups(L,names); a=L['Combined'][...,3:4] if al else np.ones(L['Combined'].shape[:2]+(1,)); A=up(np.concatenate([G[q] for q in names]+[a],-1).astype('f4'),W0,H0,.3); z=big(L['Depth'][...,0].astype('f4'),W0,H0,0); t1=time.time(); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,-1:],0,1),z,j,t); print(p,'prep',round(t1-t0,1),'comp',round(time.time()-t1,1),flush=True); ims.append(o)
+            t0=time.time(); L,j=read(p); t=float(sys.argv[5].split(',')[i]) if len(sys.argv)>5 else j['t']; G=groups(L,names); a=cover(L) if al else np.ones(L['Combined'].shape[:2]+(1,)); A=up(np.concatenate([G[q] for q in names]+[a],-1).astype('f4'),W0,H0,.3); z=big(L['Depth'][...,0].astype('f4'),W0,H0,0); t1=time.time(); o=emit({q:A[...,c*3:c*3+3] for c,q in enumerate(names)},np.clip(A[...,-1:],0,1),z,j,t); print(p,'prep',round(t1-t0,1),'comp',round(time.time()-t1,1),flush=True); ims.append(o)
         o=np.concatenate(ims,1) if len(ims)>1 else ims[0]; Image.fromarray((np.clip(o,0,1)*255+.5).astype('u1')).save(sys.argv[4])
     if sys.argv[1]=='go': names,emit,al=stage(sys.argv[2]); driver(sys.argv[2],int(sys.argv[3]),int(sys.argv[4]),names,emit,float(sys.argv[5]),D+f'out/{sys.argv[2]}.mkv',alpha=al)

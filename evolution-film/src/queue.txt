@@ -1,12 +1,13 @@
 until grep -qE "DONE|Error|Traceback" out/s04.log; do sleep 5; done
 NT=4 NUMBA_NUM_THREADS=3 python jelly.py render out/s05.mkv 0 192 8 > out/s05.log 2>&1
 NT=4 NUMBA_NUM_THREADS=3 python cells_b.py render out/s04b.mkv 180 360 8 > out/s04b.log 2>&1
-python reefshot.py go 1280x720 8 0 86 4 > out/s06r.log 2>&1
 python tetra.py go 1280x720 7 0 62 4 > out/s07r.log 2>&1
 python mammoth.py go 1280x720 7 0 58 4 > out/s09r.log 2>&1
 python fireshots.py go10 1280x720 6 0 62 4 > out/s10r.log 2>&1
-python fireshots.py go11 1280x720 6 0 77 4 > out/s11r.log 2>&1
+python fireshots.py go11 1920x1080 5 0 77 4 > out/s11r.log 2>&1
 python rexshot.py go 1280x720 6 0 92 4 > out/s08b.log 2>&1
 python herd.py go 1280x720 6 0 68 4 > out/s08a.log 2>&1
-python camp.py go12 1280x720 6 0 53 4 6 > out/s12r.log 2>&1
+python camp.py go12 1920x1080 5 0 53 4 6 > out/s12r.log 2>&1
 python rexclose.py go 1280x720 6 0 44 4 > out/s08c.log 2>&1
+python reefshot.py go 1280x720 8 0 86 4 > out/s06r.log 2>&1
+python tetra.py go 1280x720 7 0 62 4 > out/s07r.log 2>&1

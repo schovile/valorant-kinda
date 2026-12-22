@@ -19,7 +19,7 @@ def go(name,posefn,first,last,movers=(),fps=12,step=1,info=None):
         if os.path.exists(f) and os.path.exists(f[:-4]+'.json'): continue
         S=[]
         for q in (-1,1,0): posefn((k+q)/fps); c=s.camera; S.append((cmat(),c.data.lens,[fn().copy() for _,fn in movers]))
-        for i,(o,_) in enumerate(movers): set_attr(o.data,'mvp',S[0][2][i]-S[2][2][i]); set_attr(o.data,'mvn',S[1][2][i]-S[2][2][i]); o.data.update()
+        for i,(o,_) in enumerate(movers): set_attr(o.data,'mvp',S[0][2][i]-S[2][2][i]); set_attr(o.data,'mvn',S[1][2][i]-S[2][2][i]); (o.data.update if hasattr(o.data,'update') else o.data.update_tag)()
         j=dict(t=k/fps,mw=S[2][0],lens=S[2][1],mwp=S[0][0],lensp=S[0][1],mwn=S[1][0],lensn=S[1][1],sensor=c.data.sensor_width,w=s.render.resolution_x,h=s.render.resolution_y); j.update(info(k/fps) if info else {})
         s.cycles.seed=k; s.render.filepath=out+f'_tmp{first}.exr'; bpy.ops.render.render(write_still=True); os.replace(out+f'_tmp{first}.exr',f); json.dump(j,open(f[:-4]+'.json','w')); n+=1
         if n%6==1: print(name,k,'/',last,round((time.time()-t0)/n,1),'s/frame',flush=True)

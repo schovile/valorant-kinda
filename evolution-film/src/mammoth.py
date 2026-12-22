@@ -2,6 +2,7 @@
 from forest import *
 from people import qmesh, N_, curves, grow, hairmat
 from herd import tube
+from trex import setrest
 import batch, json, time, os
 from scipy.spatial import cKDTree
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1)); ga=lambda x,w:np.exp(-(np.asarray(x)/w)**2); rd=np.radians
@@ -68,7 +69,7 @@ class Mammoth:
         for sg in (1,-1):
             a=rd(-62)+u*rd(178 if scale>.7 else 80); q=np.zeros((90,3)); ds=(2.75 if scale>.7 else .62)/89; p=np.array([2.34,sg*.25,2.12]); yw=rd(27)*(1-1.75*u**1.15)
             for i in range(90): q[i]=p; p=p+ds*np.array([math.cos(a[i])*math.cos(yw[i]),sg*math.sin(yw[i])*1.0,math.sin(a[i])])
-            r=(.092 if scale>.7 else .058)*np.sqrt(np.clip(1-u**2.6,0,1))*(1-.25*u)+.004; tv,tf=tube(q,r,28); o=qmesh('tusk',np.asarray(tv,float),np.array([f for f in tf if len(f)==4]),None,mats['ivory']); s.t.append((o,np.asarray(tv,float)))
+            r=(.092 if scale>.7 else .058)*np.sqrt(np.clip(1-u**2.6,0,1))*(1-.25*u)+.004; tv,tf=tube(q,r,28); o=qmesh('tusk',np.asarray(tv,float),np.array([f for f in tf if len(f)==4]),None,mats['ivory']); setrest(o.data,tv); s.t.append((o,np.asarray(tv,float)))
         T,A=np.meshgrid(np.linspace(0,np.pi,16),np.linspace(0,2*np.pi,24,endpoint=False),indexing='ij'); b=np.stack([np.sin(T)*np.cos(A),np.sin(T)*np.sin(A),np.cos(T)],-1).reshape(-1,3); j=np.arange(16*24).reshape(16,24); BF=np.stack([j[:-1],np.roll(j,-1,1)[:-1],np.roll(j,-1,1)[1:],j[1:]],-1).reshape(-1,4)
         for sg in (1,-1): e=b*.043+np.array([2.235,sg*.345,2.80]); s.t.append((qmesh('meye',e,BF,None,mats['eye']),e))
     def bones(s,t):
@@ -98,7 +99,7 @@ WIND=np.array([-.55,-.80,.10]); WIND/=np.linalg.norm(WIND)
 def mats():
     def fur(N,L,b):
         n=N_(N,L); h=N.new('ShaderNodeBsdfHairPrincipled'); h.parametrization='COLOR'; inf=n('HairInfo'); A=lambda k:n('Attribute',attribute_name=k).outputs['Fac']; lk=A('lock'); c=n.ramp(n.math('ADD',n.math('MULTIPLY',lk,.75),n.math('MULTIPLY',inf.outputs['Random'],.25)),[(.0,(.020,.0095,.0045)),(.45,(.060,.028,.012)),(.8,(.135,.066,.026)),(1.,(.235,.130,.055))]); c=n.mix(n.math('MULTIPLY',inf.outputs['Intercept'],.55),c,n.mix(1.,c,(1.9,1.75,1.5),'MULTIPLY')); sn=n.math('MULTIPLY',A('snow'),n.rng(inf.outputs['Intercept'],.05,.75,.45,1.)); c=n.mix(sn,c,(.86,.90,.95)); L.new(c,h.inputs['Color']); h.inputs['Roughness'].default_value=.40; h.inputs['Radial Roughness'].default_value=.50; h.inputs['Random Roughness'].default_value=.3; L.new(h.outputs[0],[q for q in N if q.type=='OUTPUT_MATERIAL'][0].inputs[0])
-    def ivory(N,L,b): n=N_(N,L); P=n('TexCoord').outputs['Object']; c=n.ramp(n.noise(P,7,6,.65),[(.3,(.30,.21,.12)),(.55,(.56,.45,.30)),(.75,(.70,.61,.46))]); L.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.34; b.inputs['Subsurface Weight'].default_value=.15; b.inputs['Subsurface Radius'].default_value=(.02,.012,.006); L.new(n('Bump',i={'Strength':.3,'Distance':.004,'Height':n.noise(P,30,6,.7)}).outputs[0],b.inputs['Normal'])
+    def ivory(N,L,b): n=N_(N,L); P=n('Attribute',attribute_name='rest').outputs['Vector']; c=n.ramp(n.noise(P,7,6,.65),[(.3,(.33,.205,.125)),(.55,(.60,.455,.325)),(.75,(.73,.61,.495))]); L.new(c,b.inputs['Base Color']); b.inputs['Roughness'].default_value=.34; b.inputs['Subsurface Weight'].default_value=.15; b.inputs['Subsurface Radius'].default_value=(.02,.012,.006); L.new(n('Bump',i={'Strength':.3,'Distance':.004,'Height':n.noise(P,30,6,.7)}).outputs[0],b.inputs['Normal'])
     def flat(c,r,coat=0): return lambda N,L,b:(setattr(b.inputs['Base Color'],'default_value',(*c,1)),setattr(b.inputs['Roughness'],'default_value',r),setattr(b.inputs['Coat Weight'],'default_value',coat))
     m=dict(fur=nodemat('mfur',fur),ivory=nodemat('ivory',ivory),skin=nodemat('mskin',flat((.022,.014,.009),.85)),eye=nodemat('meye',flat((.010,.006,.004),.08,1.))); [batch.aov_material(q) for q in m.values()]; return m
 SUN=np.array([math.cos(rd(163))*.985,math.sin(rd(163))*.985,.185]); SUN/=np.linalg.norm(SUN); BASE9=np.array([.285,.360,.480]); GLOW9=np.array([1.10,.66,.34])

@@ -1,5 +1,6 @@
 """Shot 12 - the band around the fire under the Milky Way."""
 from fireshots import *
+from shrubs import shrubs,tufts,boulder
 import json
 def Rz(d): return H.axisR([0,0,1],d)
 def place(b,az,loc,tilt,pel):
@@ -48,7 +49,9 @@ def build12(w,h,spp,threads=4,only=None):
     hz,rk=camp_ground(rng,size=7.,n=520,litter=5200,twigs=60,stones=0,clear=.45); rk2=lib_asset('rock2l'); rk2.data.materials.clear(); rk2.data.materials.append(rk.data.materials[0])
     for i in range(15): a=2*math.pi*i/15+rng.normal(0,.08); r=.40+rng.normal(0,.025); inst(rk if i%2 else rk2,(r*math.cos(a),r*math.sin(a),float(hz(r*math.cos(a),r*math.sin(a)))+.005),tuple(rng.uniform(0,6.28,3)),float(rng.uniform(.055,.095)))
     for i in range(260): x,y=rng.normal(0,2.3,2)+[0,.6]; (None if np.hypot(x,y)<.5 else inst(rk,(x,y,float(hz(x,y))),tuple(rng.uniform(0,6.28,3)),float(rng.lognormal(-3.9,.6))))
-    for x,y,k_,sc in ((-3.4,2.9,0,1.6),(-2.5,3.9,1,1.5),(3.1,3.4,0,1.9),(4.3,2.4,1,1.7),(1.6,4.6,0,1.4),(-4.6,1.2,1,1.5),(-.6,5.6,0,2.0),(5.6,4.8,0,2.6),(-6.2,4.6,0,2.8)): inst(rk if k_==0 else rk2,(x,y,float(hz(x,y))-.10),(rng.uniform(-.2,.2),rng.uniform(-.2,.2),rng.uniform(0,6.28)),sc)
+    bm=boulder(); big=[rk.data.copy(),rk2.data.copy()]; [(q.materials.clear(),q.materials.append(bm)) for q in big]
+    def inst2(k_,loc,rot,sc): q=bpy.data.objects.new('boul',big[k_]); link(q); q.location=loc; q.rotation_euler=rot; q.scale=(sc,)*3
+    for x,y,k_,sc in ((-3.4,2.9,0,1.6),(-2.5,3.9,1,1.5),(3.1,3.4,0,1.9),(4.3,2.4,1,1.7),(1.6,4.6,0,1.4),(-4.6,1.2,1,1.5),(-.6,5.6,0,2.0),(5.6,4.8,0,2.6),(-6.2,4.6,0,2.8)): inst2(k_,(x,y,float(hz(x,y))-.10),(rng.uniform(-.2,.2),rng.uniform(-.2,.2),rng.uniform(0,6.28)),sc)
     lg=[];rr=[]
     for i in range(9): a=2*math.pi*i/9+rng.normal(0,.2); L_=rng.uniform(.36,.62); r1=np.array([math.cos(a),math.sin(a),0]); up=rng.uniform(.09,.19) if i%3 else .04; u=np.linspace(0,1,24); lg.append(r1*(L_*(1-u))[:,None]+np.array([0,0,1.])*(.035+up*u)[:,None]+np.cumsum(rng.normal(0,.0016,(24,3)),0)); rr.append(rng.uniform(.018,.036)*(1+.10*np.sin(u*20+i))*(1-.15*u))
     v,f=tubes(np.array(lg),np.array(rr),18); d=np.linalg.norm(v[:,:2],axis=1)
@@ -62,8 +65,8 @@ def build12(w,h,spp,threads=4,only=None):
     for i in range(110): a=rng.uniform(0,6.28); r=.17*math.sqrt(rng.random()); q=bpy.data.objects.new('ck',ck); link(q); q.location=(r*math.cos(a),r*math.sin(a),.014+.045*(1-r/.17)*rng.random()); q.rotation_euler=tuple(rng.uniform(0,6.28,3)); q.scale=(float(rng.uniform(.010,.024)),)*3; q.lightgroup='coal'
     sp=next((m for m in P_ if m.args[0]=='stand'),None)
     if sp: hn=sp.hand; v,f=tubes(np.array([[hn+np.array([.02,.0,-1.0-.14]),hn+np.array([.0,.0,0]),hn+np.array([-.03,-.01,.95])]]),np.array([[.014,.013,.010]]),10); mesh('spear',v,f,nodemat('spear',lambda N,L,b:(setattr(b.inputs['Base Color'],'default_value',(.10,.065,.04,1)),setattr(b.inputs['Roughness'],'default_value',.7)))); v,F=flint(5,(.022,.010,.060)); o=qmesh('tipf',v,F,None,flintmat('ftip')); o.location=V(hn+np.array([-.032,-.01,1.0]))
-    bs=lib_asset('fan1l'); bs.data.materials.clear(); bs.data.materials.append(nodemat('shrub',lambda N,L,b:(setattr(b.inputs['Base Color'],'default_value',(.07,.05,.032,1)),setattr(b.inputs['Roughness'],'default_value',.9))))
-    for x,y,k_ in ((-2.7,3.1,1.0),(2.5,3.6,1.2),(-3.9,2.2,.9),(3.8,2.9,1.1),(.7,5.0,1.3),(-1.4,5.2,1.2),(5.2,3.6,1.5),(-5.4,3.4,1.5)): [inst(bs,(x+rng.normal(0,.2),y+rng.normal(0,.2),float(hz(x,y))-.05),(rng.normal(0,.12),rng.normal(0,.12),rng.uniform(0,6.28)),k_*float(rng.uniform(.6,1.))) for _ in range(3)]
+    r3=np.random.default_rng(31); shrubs(hz,r3,((-2.7,3.1,1.0,3),(2.5,3.7,1.2,3),(-4.0,2.2,1.0,3),(3.9,2.9,1.15,3),(.7,5.0,1.5,3),(-1.5,5.2,1.4,3),(5.3,3.7,1.7,4),(-5.6,3.4,1.7,4),(-3.3,5.4,1.6,3),(2.9,6.2,1.9,3),(-7.4,5.0,2.0,4),(7.6,5.2,2.0,4)))
+    xy=[(float(x),float(y),float(k)) for x,y,k in zip(r3.uniform(-6,6,150),r3.uniform(1.6,6.5,150),r3.uniform(.55,1.25,150)) if np.hypot(x,y)>2.1]+[(float(x),float(y),float(k)) for x,y,k in zip(r3.uniform(-4.5,4.5,46),r3.uniform(-2.6,1.4,46),r3.uniform(.35,.75,46)) if np.hypot(x,y-.2)>2.0 and not (abs(x+.6)<.9 and y<-1.)]; tufts(hz,r3,xy)
     point((0,0,.12),.05,3.0,(1,.25,.05),'coal'); fA=point((-.03,.02,.40),.11,46.,(1,.44,.14),'fireA'); fB=point((.04,-.02,.66),.13,46.,(1,.48,.17),'fireB'); area((4.,6.,6.),(0,1,.6),1.2,230.,(.40,.58,1.),'moon'); wd=world((.05,.085,.17),.10); wd.lightgroup='moon'; c=cam((0,-4,1.2),(0,0,.6),32,fstop=4,focus=4.); passes()
     def pose(t):
         for m in P_: kind_pose(m,*m.args,t); m.set(look=(0,0,.42))

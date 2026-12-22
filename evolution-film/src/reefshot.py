@@ -1,6 +1,6 @@
 """Shot 6 - a Devonian sea floor: trilobites, sea lilies, ammonoids, a fish school and a giant shark overhead."""
 from critters import *
-from trex import load_dino, skin
+from trex import load_dino, skin, setrest
 from scipy.ndimage import gaussian_filter, map_coordinates
 import time, sys
 R_=np.random.default_rng(4); _n=[(lambda a:(a-a.mean())/a.std())(gaussian_filter(R_.normal(0,1,(512,512)),q,mode='wrap')) for q in (3,6,12)]
@@ -11,14 +11,42 @@ def sand(x,y,rip=True):
     if rip: ph=2*np.pi*(y/.155+.16*x+.42*vn(2,x+7,y,14)+.10*vn(1,x,y+3,30)); am=.0150*np.clip(.75+.5*vn(2,x+3,y+9,7),.10,1.4); h=h+am*((1-np.abs(np.sin(ph/2)))**1.25*2-.8)
     return h
 def sandm(N,L,b):
-    tc=N.new('ShaderNodeTexCoord'); n=N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=3; n.inputs['Detail'].default_value=8; L.new(tc.outputs['Object'],n.inputs['Vector']); g=N.new('ShaderNodeTexNoise'); g.inputs['Scale'].default_value=520; g.inputs['Detail'].default_value=2; L.new(tc.outputs['Object'],g.inputs['Vector']); r=N.new('ShaderNodeValToRGB'); e=r.color_ramp.elements; e[0].position=.35; e[0].color=(.215,.170,.115,1); e[1].position=.68; e[1].color=(.38,.32,.235,1); L.new(n.outputs[0],r.inputs[0]); r2=N.new('ShaderNodeValToRGB'); e=r2.color_ramp.elements; e[0].position=.30; e[0].color=(.35,.30,.26,1); e[1].position=.70; e[1].color=(1.35,1.32,1.25,1); L.new(g.outputs[0],r2.inputs[0]); m=N.new('ShaderNodeMix'); m.data_type='RGBA'; m.blend_type='MULTIPLY'; m.inputs[0].default_value=1; L.new(r.outputs[0],m.inputs[6]); L.new(r2.outputs[0],m.inputs[7]); L.new(m.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.85
-    bp=N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.55; bp.inputs['Distance'].default_value=.0022; L.new(g.outputs[0],bp.inputs['Height']); L.new(bp.outputs[0],b.inputs['Normal'])
+    n=N_(N,L); P=n('TexCoord').outputs['Object']; cav=n('Attribute',attribute_name='cav').outputs['Fac']; c=n.ramp(n.noise(P,3.,8,.6),[(.33,(.215,.172,.120)),(.52,(.300,.245,.175)),(.70,(.385,.325,.240))]); c=n.mix(n.math('MULTIPLY',n.rng(n.math('ADD',cav,n.math('MULTIPLY',n.noise(P,16,6,.7),.5)),.35,1.15),.62),c,(.100,.088,.052))
+    g=n('TexVoronoi',feature='F1',i={'Vector':P,'Scale':430.}); sx=n('SeparateColor',i={0:g.outputs['Color']}); k=sx.outputs[0]; c=n.mix(1.,c,n.ramp(k,[(.0,(.30,.27,.25)),(.10,(.66,.62,.58)),(.55,(1.02,1.,.97)),(.88,(1.30,1.27,1.20)),(1.,(1.95,1.90,1.80))]),'MULTIPLY'); g2=n('SeparateColor',i={0:n('TexVoronoi',feature='F1',i={'Vector':P,'Scale':1150.}).outputs['Color']}).outputs[1]; c=n.mix(1.,c,n.rng(g2,0,1,.72,1.28),'MULTIPLY'); L.new(c,b.inputs['Base Color'])
+    h=n.math('ADD',n.math('MULTIPLY',n.rng(g.outputs['Distance'],.75,.0),1.),n.math('MULTIPLY',n.noise(P,60,5,.65),1.3)); L.new(n('Bump',i={'Strength':.75,'Distance':.0014,'Height':h}).outputs[0],b.inputs['Normal']); wetbody(b,.8)
+def reefrock(N,L,b):
+    """boulders overgrown with crusts: pink calcareous algae, ochre and orange sponge, dark turf"""
+    n=N_(N,L); P=n('TexCoord').outputs['Object']; c=n.ramp(n.noise(P,3.2,9,.66),[(.32,(.030,.028,.022)),(.50,(.105,.092,.070)),(.68,(.235,.205,.155))]); w=n.math('MULTIPLY',n.noise(P,2.1,7,.68),1.)
+    for sc,(a_,b_),col in ((4.3,(.545,.585),(.36,.115,.135)),(6.1,(.565,.600),(.46,.185,.045)),(5.2,(.575,.605),(.42,.33,.13)),(2.9,(.52,.60),(.030,.050,.020)),(8.3,(.60,.63),(.62,.56,.47))): c=n.mix(n.math('MULTIPLY',n.rng(n.noise(n('Mapping',i={'Vector':P,'Location':(sc*3.1,sc*1.7,sc)}).outputs[0],sc,8,.68),a_,b_),.88),c,n.mix(n.noise(P,38,5,.65),tuple(q*.55 for q in col),tuple(min(q*1.35,.9) for q in col)))
+    L.new(c,b.inputs['Base Color']); h=n.math('ADD',n.noise(P,7,9,.72),n.math('MULTIPLY',n('TexVoronoi',feature='SMOOTH_F1',i={'Vector':P,'Scale':26.}).outputs['Distance'],-.35)); L.new(n('Bump',i={'Strength':.9,'Distance':.045,'Height':h}).outputs[0],b.inputs['Normal']); wetbody(b,.75)
+def roughen(o,levels=2,amp=1.):
+    """give a light rock real relief once: subdivide, then push the surface in and out with knobbly noise"""
+    from tetra import n3
+    q=o.copy(); q.data=o.data.copy(); link(q); m=q.modifiers.new('s','SUBSURF'); m.subdivision_type='SIMPLE'; m.levels=levels; dg=bpy.context.evaluated_depsgraph_get(); dg.update(); me=bpy.data.meshes.new_from_object(q.evaluated_get(dg)); bpy.data.objects.remove(q); k=len(me.vertices); v=np.empty(3*k,'f4'); me.vertices.foreach_get('co',v); v=v.reshape(-1,3).astype(float); nn=np.empty(3*k,'f4'); me.vertices.foreach_get('normal',nn); nn=nn.reshape(-1,3); R_=np.ptp(v,axis=0).max(); d=0
+    for j,(sz,a) in enumerate(((.30,.050),(.12,.030),(.045,.012))): d=d+a*(1-2*np.abs(n3(v/R_*2.2,sz*2.2,60+j))*1.1)
+    v=v+nn*(d*R_*.45*amp)[:,None]; me.vertices.foreach_set('co',v.astype('f4').ravel()); me.update(); o.data=me; return o
+def debris():
+    """what really lies on a Devonian sea floor: discs of broken sea-lily stems, brachiopod shells, shell splinters"""
+    out=[]; a=np.linspace(0,2*np.pi,18,endpoint=False)
+    for q in range(3):                                   # stem discs, singly or in short stacks
+        nst=(1,3,6)[q]; P=[];r=[]
+        for i in range(nst): z=i*.42; P+= [z,z+.02,z+.36,z+.38]; r+= [.80,1.,1.,.80]
+        P=np.r_[P[0],P,P[-1]]; r=np.r_[.18,r,.18]; v=np.stack([r[:,None]*np.cos(a),r[:,None]*np.sin(a),np.repeat(P[:,None],18,1)],-1).reshape(-1,3); out.append((v,grid(len(P),18,True)))
+    for q in range(3):                                   # ribbed shells and splinters
+        t=np.linspace(0,1,16); f=np.linspace(-1,1,28 if q<2 else 9); T,F=np.meshgrid(t,f,indexing='ij'); an=F*(1.15 if q==0 else .80 if q==1 else .35); rd_=T*(1+.05*np.cos(6*F)); rib=.035*np.cos(F*(30 if q==0 else 17))*T; x=rd_*np.cos(an)-.45; y=rd_*np.sin(an); z=.46*np.sin(np.pi*np.clip(T*.55+.08,0,1))*(1-.42*F**2)+rib-.20; v=np.stack([x,y,z],-1).reshape(-1,3); F0=grid(16,len(f)); v2=v-np.array([0,0,.055]); out.append((np.concatenate([v,v2]),np.concatenate([F0,F0[:,::-1]+len(v)])))
+    return out
+def debrism(N,L,b): n=N_(N,L); P=n('TexCoord').outputs['Object']; r=n('ObjectInfo').outputs['Random']; c=n.ramp(r,[(.0,(.16,.13,.10)),(.30,(.34,.27,.20)),(.55,(.52,.44,.35)),(.80,(.66,.60,.52)),(1.,(.40,.24,.17))]); c=n.mix(1.,c,n.rng(n.noise(P,4,6,.7),.3,.7,.45,1.2),'MULTIPLY'); L.new(c,b.inputs['Base Color']); wetbody(b,.55)
 def floor(mat):
     def patch(x0,x1,y0,y1,d,rip):
-        X,Y=np.meshgrid(np.arange(x0,x1+1e-6,d),np.arange(y0,y1+1e-6,d)); v=np.stack([X,Y,sand(X,Y,rip)],-1); return mesh('sand',v.reshape(-1,3),grid(*X.shape),mat)
-    patch(-2.6,2.6,-2.4,3.0,.0085,True); X,Y=np.meshgrid(np.linspace(-34,34,520),np.linspace(-3,44,420)); Z=sand(X,Y,True); hole=sm(2.75,2.45,np.abs(X))*sm(3.15,2.85,Y); return mesh('sandf',np.stack([X,Y,Z-.16*hole-.004],-1).reshape(-1,3),grid(420,520),mat)
+        X,Y=np.meshgrid(np.arange(x0,x1+1e-6,d),np.arange(y0,y1+1e-6,d)); Z=sand(X,Y,rip); v=np.stack([X,Y,Z],-1); o=mesh('sand',v.reshape(-1,3),grid(*X.shape),mat); attr(o.data,'cav',np.clip((gaussian_filter(Z,7)-Z)/.011,0,1).ravel()); return o,X,Y,Z
+    near=patch(-2.6,2.6,-2.4,3.0,.0075,True); X,Y=np.meshgrid(np.linspace(-34,34,520),np.linspace(-3,44,420)); Z=sand(X,Y,True); hole=sm(2.75,2.45,np.abs(X))*sm(3.15,2.85,Y); mesh('sandf',np.stack([X,Y,Z-.16*hole-.004],-1).reshape(-1,3),grid(420,520),mat); return near
 FL=-12.0; LR=np.array([0,-.6817,-.7316]); SUNB=-LR
 def objat(name,x,y,rot,sc,sink=.03,mat=None): return inst(LIB[name],(x,y,float(sand(x,y,False))-sink),(0,0,rot),sc)
+class Trail:
+    """furrow with small paired scratches that grows behind a walking trilobite"""
+    def __init__(s,near,tr): s.o,s.X,s.Y,s.Z=near; s.t=tr; yaw=math.radians(tr.yaw); s.d=np.array([math.cos(yaw),math.sin(yaw)]); dx,dy=s.X-tr.p[0],s.Y-tr.p[1]; s.u=dx*s.d[0]+dy*s.d[1]; s.v=-dx*s.d[1]+dy*s.d[0]; s.w=s.u*0; s.m=(np.abs(s.v)<.30)&(s.u<1.2)&(s.u>-2.4); s.flat=gaussian_filter(s.Z,13); s.P=np.stack([s.X,s.Y,s.Z],-1).reshape(-1,3).astype('f4')
+    def set(s,t):
+        L_=s.t.L; a=np.abs(s.v[s.m])/L_; u=s.u[s.m]-s.t.sp*t+.02*np.sin(5*s.u[s.m]); k=sm(-.12*L_,-.42*L_,u)*np.exp(-np.maximum(-u-.6,0)*.55); f=sm(.40,.30,a); Z=s.Z[s.m]; fl=s.flat[s.m]; ch=np.sin(2*np.pi*(s.u[s.m]/.034-a*2.2)); q=Z*(1-.72*f*k)+fl*.72*f*k+k*(-.0075*f*(1-.6*np.exp(-(a/.07)**2))+.0062*np.exp(-((a-.405)/.050)**2)+.0034*ch*np.exp(-((a-.235)/.085)**2)); z=s.Z.copy(); z[s.m]=q; s.P[:,2]=z.ravel(); s.o.data.vertices.foreach_set('co',s.P.ravel()); s.o.data.update()
 class Fish:
     """a school of small early ray-finned fish as one mesh"""
     def __init__(s,n,c,vel,seed=5):
@@ -42,7 +70,7 @@ def straighten(v,f,nb=34):
 class Shark:
     """swims with the head towards -x of its own frame"""
     def __init__(s,L_=7.5,sub=1):
-        o,co=load_dino('Weisshai_Great_White_Shark',.167,axis=1); f=np.array([list(p.vertices)[:3] for p in o.data.polygons]); v=straighten(co,f); v-=(v.max(0)+v.min(0))/2; v*=L_/np.ptp(v[:,0]); o.data.vertices.foreach_set('co',v.astype('f4').ravel()); o.data.update(); o.data.materials.clear(); m=skin('shark',D+'dl/gso/Weisshai_Great_White_Shark/texture.png',rough=.46,sat=.55,val=.80,micro=9.,scale_bump=.004); batch.aov_material(m); o.data.materials.append(m); x=o.modifiers.new('s','SUBSURF'); x.levels=x.render_levels=sub; dg=bpy.context.evaluated_depsgraph_get(); dg.update(); me=bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bpy.data.objects.remove(o); q=np.empty(len(me.vertices)*3,'f4'); me.vertices.foreach_get('co',q); s.v=q.reshape(-1,3).astype(float); s.L=L_; s.o=link(bpy.data.objects.new('shark',me)); s.x0=s.v[:,0].min()
+        o,co=load_dino('Weisshai_Great_White_Shark',.167,axis=1); f=np.array([list(p.vertices)[:3] for p in o.data.polygons]); v=straighten(co,f); v-=(v.max(0)+v.min(0))/2; v*=L_/np.ptp(v[:,0]); o.data.vertices.foreach_set('co',v.astype('f4').ravel()); setrest(o.data,v); o.data.update(); o.data.materials.clear(); m=skin('shark',D+'dl/gso/Weisshai_Great_White_Shark/texture.png',rough=.46,sat=.55,val=.80,micro=9.,scale_bump=.004); batch.aov_material(m); o.data.materials.append(m); x=o.modifiers.new('s','SUBSURF'); x.levels=x.render_levels=sub; dg=bpy.context.evaluated_depsgraph_get(); dg.update(); me=bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bpy.data.objects.remove(o); q=np.empty(len(me.vertices)*3,'f4'); me.vertices.foreach_get('co',q); s.v=q.reshape(-1,3).astype(float); s.L=L_; s.o=link(bpy.data.objects.new('shark',me)); s.x0=s.v[:,0].min()
     def set(s,t,path):
         v=s.v.copy(); u=(v[:,0]-s.x0)/s.L; w=2*math.pi/1.9; k=2*math.pi/1.0; A=s.L*(.010+.010*u+.085*u**2.6); dA=(.010+.221*u**1.6); ph=k*u-w*t; dy=A*np.sin(ph); sl=dA*np.sin(ph)+A/s.L*k*np.cos(ph); an=np.arctan(sl); y0=s.v[:,1]; v[:,0]=s.v[:,0]-np.sin(an)*y0; v[:,1]=y0*np.cos(an)+dy
         p,p2=path(t),path(t+.05); d=(p2-p)/np.linalg.norm(p2-p); X=-d; Y=np.cross([0,0,1.],X); Y/=np.linalg.norm(Y); Z=np.cross(X,Y); bk=.13*math.sin(.6*t+1); Y,Z=Y*math.cos(bk)+Z*math.sin(bk),Z*math.cos(bk)-Y*math.sin(bk); s.q=v@np.stack([X,Y,Z])+p; s.o.data.vertices.foreach_set('co',s.q.astype('f4').ravel()); s.o.data.update()
@@ -50,24 +78,35 @@ def shark_path(t): k=(t-2.0)/5.4; return np.array([4.3-5.0*k+.9*math.sin(2.4*k),
 def build(w,h,spp,threads=4):
     global LIB
     s=reset(w,h,spp,threads,4); s.render.film_transparent=True; batch.aov_setup(); vl=s.view_layers[0]; [vl.lightgroups.add(name=n) for n in ('sun','sky','lamp')]; vl.cycles.denoising_store_passes=True; s.cycles.use_denoising=False
-    LIB={n:lib_asset(n) for n in ('fan1l','weed1l','bush1l','tube1l','rock1l','rock2l')}; rng=np.random.default_rng(8); mt=nodemat('sand',sandm); floor(mt)
+    LIB={n:lib_asset(n) for n in ('fan1l','weed1l','bush1l','tube1l','rock1l','rock2l')}; rng=np.random.default_rng(8); mt=nodemat('sand',sandm); near=floor(mt)
     from herd import rockm
-    rk=nodemat('rrock',rockm); [(LIB[n].data.materials.clear(),LIB[n].data.materials.append(rk)) for n in ('rock1l','rock2l')]
-    cm=[nodemat(f'cri{i}',lambda N,L,b,c=c:(setattr(b.inputs['Base Color'],'default_value',(*c,1)),setattr(b.inputs['Subsurface Weight'],'default_value',.35),setattr(b.inputs['Subsurface Radius'],'default_value',(.05,.02,.01)),setattr(b.inputs['Roughness'],'default_value',.5))) for i,c in enumerate(((.62,.36,.15),(.55,.20,.10),(.60,.50,.30)))]; CR=[mesh(f'cr{i}',*crinoid(i+1,h_,18+i),cm[i%3]) for i,h_ in enumerate((1.15,.85,1.4,.65))]; [setattr(c,'hide_render',True) or setattr(c,'location',(0,-60,0)) for c in CR]
-    def cr(i,x,y,sc,rz): q=inst(CR[i],(x,y,float(sand(x,y,False))-.02),(rng.normal(0,.05),rng.normal(0,.05),rz),sc); q.hide_render=False
+    rk=nodemat('rrock',reefrock); [(roughen(LIB[n]),LIB[n].data.materials.clear(),LIB[n].data.materials.append(rk)) for n in ('rock1l','rock2l')]
+    def lily(c):
+        def f(N,L,b): n=N_(N,L); L.new(n.mix(n('Attribute',attribute_name='pin').outputs['Fac'],n.mix(n.noise(n('TexCoord').outputs['Object'],60,5,.6),tuple(q*.45 for q in c),c),tuple(min(q*1.25,.9) for q in c)),b.inputs['Base Color']); b.inputs['Subsurface Weight'].default_value=.15; b.inputs['Subsurface Radius'].default_value=(.008,.004,.002); wetbody(b,.6)
+        return f
+    cm=[nodemat(f'cri{i}',lily(c)) for i,c in enumerate(((.62,.36,.15),(.55,.20,.10),(.60,.50,.30)))]; CR=[(lambda g:(lambda o:(attr(o.data,'pin',g[2]),o)[1])(mesh(f'cr{i}',g[0],g[1],cm[i%3])))(crinoid(i+1,h_,18+i)) for i,h_ in enumerate((1.15,.85,1.4,.65))]; [setattr(c,'hide_render',True) or setattr(c,'location',(0,-60,0)) for c in CR]
+    SW=[]
+    def cr(i,x,y,sc,rz): q=inst(CR[i],(x,y,float(sand(x,y,False))-.02),(rng.normal(0,.05),rng.normal(0,.05),rz),sc); q.hide_render=False; SW.append((q,tuple(q.rotation_euler),.022,rng.uniform(0,6)))
     for x,y,n_,a,sc in ((-2.6,3.4,'rock1l',.4,1.0),(-3.7,2.5,'rock2l',1.9,.9),(3.3,4.2,'rock1l',2.4,1.25),(4.6,3.0,'rock2l',.2,1.1),(.7,8.2,'rock1l',4.,1.5),(-6.8,7.0,'rock1l',5.2,1.8),(7.5,8.5,'rock1l',1.2,2.0),(-1.6,13.,'rock2l',.8,2.4)): objat(n_,x,y,a,sc,.12)
-    for x,y,n_,a,sc in ((-2.15,2.75,'fan1l',.5,.62),(-3.1,3.9,'tube1l',1.,.62),(-3.5,2.2,'bush1l',2,.42),(2.75,3.6,'tube1l',3,.55),(3.75,3.3,'fan1l',2.7,.80),(2.35,4.6,'bush1l',.7,.55),(4.3,5.0,'weed1l',4,.42),(-4.6,5.2,'weed1l',2,.5),(.1,7.4,'fan1l',.2,1.0),(1.6,8.3,'tube1l',5,1.0),(-6.0,6.4,'bush1l',3,1.0),(6.4,7.4,'tube1l',1,1.1),(-1.35,1.25,'bush1l',4.2,.20),(1.65,1.15,'weed1l',1.1,.13),(8.6,9.5,'fan1l',.4,1.5),(-8.2,9.6,'fan1l',.1,1.5)): objat(n_,x,y,a,sc,.05)
+    for x,y,n_,a,sc in ((-2.15,2.75,'fan1l',.5,.62),(-3.1,3.9,'tube1l',1.,.62),(-3.5,2.2,'bush1l',2,.42),(2.75,3.6,'tube1l',3,.55),(3.75,3.3,'fan1l',2.7,.80),(2.35,4.6,'bush1l',.7,.55),(4.3,5.0,'weed1l',4,.42),(-4.6,5.2,'weed1l',2,.5),(.1,7.4,'fan1l',.2,1.0),(1.6,8.3,'tube1l',5,1.0),(-6.0,6.4,'bush1l',3,1.0),(6.4,7.4,'tube1l',1,1.1),(-1.35,1.25,'bush1l',4.2,.20),(1.65,1.15,'weed1l',1.1,.13),(8.6,9.5,'fan1l',.4,1.5),(-8.2,9.6,'fan1l',.1,1.5)): q=objat(n_,x,y,a,sc,.05); SW.append((q,tuple(q.rotation_euler),{'fan1l':.016,'weed1l':.030,'bush1l':.004}.get(n_,0.),rng.uniform(0,6)))
     for i,(x,y) in enumerate(((-1.75,2.2),(-1.45,2.75),(-2.05,3.1),(-1.1,3.6),(1.95,2.5),(2.3,2.05),(2.6,2.9),(1.5,3.9),(3.1,2.4),(-3.0,5.6),(-2.2,6.3),(4.6,6.2),(5.5,5.4),(-5.2,4.4),(.9,6.2),(-.3,9.6),(3.2,9.),(-4.4,9.))): cr(i%4,x,y,rng.uniform(.8,1.25),rng.uniform(0,6))
     pe=[LIB['rock2l'],LIB['rock1l']]                                                     # pebbles and shell bits
     pm=nodemat('peb',lambda N,L,b:(setattr(b.inputs['Base Color'],'default_value',(.34,.29,.23,1)),setattr(b.inputs['Roughness'],'default_value',.6))); pe=[(lambda q:(setattr(q,'data',q.data.copy()),q.data.materials.clear(),q.data.materials.append(pm),q)[-1])(q.copy()) for q in pe]
     for i in range(260): x,y=rng.uniform(-3,3),rng.uniform(-2.2,5); inst(pe[i%2],(x,y,float(sand(x,y))+.002),(rng.uniform(0,6),rng.uniform(0,6),rng.uniform(0,6)),float(rng.lognormal(-4.45,.55)))
+    DB=[mesh(f'deb{i}',v,f,None) for i,(v,f) in enumerate(debris())]; dm=nodemat('debris',debrism); [(d.data.materials.clear(),d.data.materials.append(dm),setattr(d,'hide_render',True),setattr(d,'location',(0,-70,0))) for d in DB]
+    r3=np.random.default_rng(21); X_,Y_=r3.uniform(-2.5,2.5,16000),-2.3+5.2*r3.random(16000)**1.35; dz=sand(X_,Y_)-sand(X_,Y_,False); keep=r3.random(16000)<np.clip(.55-dz/.012,.02,1)*np.clip(.35+.9*vn(2,X_*1.7,Y_*1.7,20),.05,1)
+    for x,y in list(zip(X_[keep],Y_[keep]))[:2600]:
+        i=int(r3.choice(6,p=(.24,.13,.05,.10,.13,.35))); sc=float(np.clip(r3.lognormal(-5.45,.42),.0022,.017))*(1.7 if i in (3,4) else 1.2 if i==5 else 1.); q=inst(DB[i],(float(x),float(y),float(sand(x,y))+sc*.18),(r3.normal(0,.35)+(np.pi if i>2 and r3.random()<.5 else 0)+(np.pi/2 if i in (1,2) else 0),r3.normal(0,.35),r3.uniform(0,6.28)),sc); q.hide_render=False
     TR=[Trilo(-.66,-1.00,22,.42,1,sand,.080),Trilo(.62,-.50,168,.27,2,sand,.05),Trilo(-1.25,.25,-20,.30,3,sand,.05),Trilo(1.35,.62,205,.33,5,sand,.045),Trilo(.12,.95,100,.24,7,sand,.05)]
     AM=[Ammo((-1.05,1.75,1.02),-18,.46,3,(.13,-.05,.015)),Ammo((1.75,2.7,1.45),200,.52,5,(-.14,-.04,.02)),Ammo((-2.9,4.8,2.1),-10,.60,8,(.12,0,.0)),Ammo((.4,6.0,2.5),185,.6,9,(-.12,0,.01)),Ammo((4.2,6.8,1.9),170,.7,11,(-.12,0,.0))]
-    FI=Fish(90,(5.2,7.2,3.0),(-1.05,-.12,-.03)); SH=Shark(); LG=lambda o,g:setattr(o,'lightgroup',g)
+    TL=Trail(near,TR[0]); FI=Fish(90,(5.2,7.2,3.0),(-1.05,-.12,-.03)); SH=Shark(); LG=lambda o,g:setattr(o,'lightgroup',g)
     l=sun(SUNB,4.7,(.50,.92,1.0),.03); LG(l,'sun'); wd=world((.1,.4,.6),1.0); N,L=wd.node_tree.nodes,wd.node_tree.links; tc=N.new('ShaderNodeTexCoord'); sp=N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Generated'],sp.inputs[0]); r=N.new('ShaderNodeValToRGB'); mr=N.new('ShaderNodeMapRange'); mr.inputs[1].default_value=-1; L.new(sp.outputs[2],mr.inputs[0]); L.new(mr.outputs[0],r.inputs[0]); e=r.color_ramp.elements; e[0].position=.0; e[0].color=(.02,.09,.13,1); e[1].position=1; e[1].color=(.55,1.45,1.75,1); e.new(.5).color=(.06,.30,.46,1); L.new(r.outputs[0],N['Background'].inputs[0]); wd.lightgroup='sky'
     ld=bpy.data.lights.new('lamp','AREA'); ld.energy=16; ld.size=.5; ld.color=(1,.86,.66); lo=link(bpy.data.objects.new('lamp',ld)); LG(lo,'lamp'); c=cam((0,-2.2,.3),(0,0,.3),24,fstop=5.6,focus=1.3); passes(); mov=[m for q in TR+AM for m in q.movers()]+[(FI.o,lambda:FI.q),(SH.o,lambda:SH.q)]
     def pose(t):
         for q in TR+AM: q.set(t)
+        TL.set(t)
+        for q,e,a_,p_ in SW:
+            if a_: q.rotation_euler=(e[0]+a_*math.sin(.95*t+p_),e[1]+a_*(.6*math.sin(1.23*t+p_*2)+.5),e[2])
         FI.set(t); SH.set(t,shark_path); k=float(sm(-1.2,7.6,t)); u=float(sm(1.4,6.2,t)); p=V((-.40+.55*k,-1.92+.95*k,.29+.70*u+.02*math.sin(.8*t))); a=V((-.28+.45*k,-.6+2.4*k,.10+1.95*u)); c.location=p; c.rotation_euler=(a-p).to_track_quat('-Z','Y').to_euler(); f=float(sm(1.2,3.8,t)); c.data.dof.focus_distance=1.18*(1-f)+3.6*f; c.data.lens=25-2*k; q=p+V((-.45,-.25,.45)); lo.location=q; lo.rotation_euler=(V((-.2,0,.0))-q).to_track_quat('-Z','Y').to_euler(); ld.energy=16-9*u
     return s,c,pose,mov
 # ---------------------------------------------------------------- compositing
@@ -86,14 +125,14 @@ def _net(gx,gy,M,N,f,out):
     for q in range(K): out+=b[q]
     out*=N*N/(M*M)
 class Net:
-    """fine light net: small ripples refract the sun on to the sea bed (tile 5 m)"""
-    T=5.0
-    def __init__(s,n=384,seed=3):
-        r=np.random.default_rng(seed); k=np.fft.fftfreq(n,1/n)*2*np.pi/s.T; s.KX,s.KY=np.meshgrid(k,k); K=np.hypot(s.KX,s.KY); K[0,0]=1; A=K**-2.35*np.exp(-(K/26)**2)*np.exp(-(4.2/K)**4)*(.35+.65*np.abs(s.KY/K)); s.H=A*np.exp(2j*np.pi*r.uniform(0,1,K.shape))*r.rayleigh(1,K.shape); s.W=np.sqrt(9.81*K); g=np.fft.ifft2(1j*s.KX*s.H).real; s.H*=.115/g.std()
-    def at(s,t,N=1024,M=1500,D=2.3):
-        h=s.H*np.exp(-1j*s.W*t); gx,gy=(np.fft.ifft2(1j*k*h).real.astype('f4') for k in (s.KX,s.KY)); o=np.empty((N,N),'f4'); _net(gx,gy,M,N,.25*D/s.T,o); return gaussian_filter(o,1.1,mode='wrap')
+    """fine light net: small ripples refract the sun on to the sea bed (tile 4 m)"""
+    T=4.0
+    def __init__(s,n=512,seed=3):
+        r=np.random.default_rng(seed); k=np.fft.fftfreq(n,1/n)*2*np.pi/s.T; s.KX,s.KY=np.meshgrid(k,k); K=np.hypot(s.KX,s.KY); K[0,0]=1; A=K**-2.35*np.exp(-(K/60)**2)*np.exp(-(6.5/K)**4)*(.35+.65*np.abs(s.KY/K)); s.H=A*np.exp(2j*np.pi*r.uniform(0,1,K.shape))*r.rayleigh(1,K.shape); s.W=np.sqrt(9.81*K); g=np.fft.ifft2(1j*s.KX*s.H).real; s.H*=.038/g.std()
+    def at(s,t,N=1536,M=2300,D=2.3):
+        h=s.H*np.exp(-1j*s.W*t); gx,gy=(np.fft.ifft2(1j*k*h).real.astype('f4') for k in (s.KX,s.KY)); o=np.empty((N,N),'f4'); _net(gx,gy,M,N,.25*D/s.T,o); return gaussian_filter(o,1.25,mode='wrap')
     def light(s,t,X,z):
-        o=s.at(t); q=o.shape[0]; b=gaussian_filter(o,5,mode='wrap'); u=(X[...,0]-X[...,2]*LR[0]/LR[2])/s.T*q; v=(X[...,1]-X[...,2]*LR[1]/LR[2])/s.T*q; f=lambda m:map_coordinates(m,[v%q,u%q],order=1,mode='grid-wrap'); k=np.clip(z/7,0,1); c=f(o)*(1-k)+f(b)*k; return 1+(c-1)*np.exp(-np.maximum(z-2,0)/7)
+        o=s.at(t); q=o.shape[0]; b=gaussian_filter(o,5,mode='wrap'); e=gaussian_filter(o,16,mode='wrap'); u=(X[...,0]-X[...,2]*LR[0]/LR[2])/s.T*q; v=(X[...,1]-X[...,2]*LR[1]/LR[2])/s.T*q; f=lambda m:map_coordinates(m,[v%q,u%q],order=1,mode='grid-wrap'); k=sm(1.1,3.0,z); m_=sm(2.6,6.,z); c=(f(o)*(1-k)+f(b)*k)*(1-m_)+f(e)*m_; return 1+(c-1)*np.exp(-np.maximum(z-2,0)/7)
 PQ,PS=2,5
 SIG=np.array([.300,.092,.070])
 class Water:
@@ -113,7 +152,7 @@ def dn(L):
 def comp(G,al,z,j,W_,t,k=0,W=None,H=None):
     from interp import dirs
     from PIL import Image
-    w,h=j['w'],j['h']; FF,CA=W_.fields(t); pl=W_.plate(t,j,FF,CA,w,h,PQ,k,PS); pl=np.minimum(pl,5.); pl=np.stack([np.asarray(Image.fromarray(pl[...,c].astype('f4')).resize((w,h),Image.BILINEAR)) for c in range(3)],-1); pl=np.maximum(pl,0); pb=np.stack([gaussian_filter(pl[...,c],w/22) for c in range(3)],-1); d,o=dirs(j); X=o+d*np.minimum(z,60)[...,None]; ca=W_.caustic(CA,X); nt=W_.net.light(t,X,z); ca=(.35+.65*np.clip(ca,0,6))*(.16+.84*np.clip(nt,0,6)**1.1); T=np.exp(-SIG*z[...,None]); ob=(G['sun']*ca[...,None]+G['sky']+G['lamp']*np.exp(-np.array([.12,.03,.02])*z[...,None])); return ob*T+al[...,None]*(1-T)*pb+(1-al[...,None])*pl
+    w,h=j['w'],j['h']; FF,CA=W_.fields(t); pl=W_.plate(t,j,FF,CA,w,h,PQ,k,PS); pl=np.minimum(pl,5.); pl=np.stack([np.asarray(Image.fromarray(pl[...,c].astype('f4')).resize((w,h),Image.BILINEAR)) for c in range(3)],-1); pl=np.maximum(pl,0); pb=np.stack([gaussian_filter(pl[...,c],w/22) for c in range(3)],-1); d,o=dirs(j); X=o+d*np.minimum(z,60)[...,None]; ca=W_.caustic(CA,X); nt=W_.net.light(t,X,z); ca=(.55+.45*np.clip(ca,0,3))*(.10+.90*np.clip(nt,0,8)); from scipy.ndimage import minimum_filter,maximum_filter; dd=lambda ax_:np.abs(np.roll(z,1,ax_)-2*z+np.roll(z,-1,ax_)); ed_=maximum_filter(np.maximum(dd(0),dd(1))>.022*z,3); ca=np.where(ed_,minimum_filter(ca,3),ca); T=np.exp(-SIG*z[...,None]); ob=(G['sun']*ca[...,None]+G['sky']+G['lamp']*np.exp(-np.array([.12,.03,.02])*z[...,None])); return ob*T+al[...,None]*(1-T)*pb+(1-al[...,None])*pl
 def unmist(L):
     a=np.clip(L['Combined'][...,3],0,1); m=np.where(a>.25,(L['Mist'][...,0]-(1-a))/np.maximum(a,.25),1); return a,np.clip(m,0,1)**2*MISTD
 if __name__=='__main__':
@@ -125,5 +164,5 @@ if __name__=='__main__':
     else:
         ims=[]; W_=Water()
         for t in [float(q) for q in sys.argv[4].split(',')]:
-            t0=time.time(); pose(t); L=rlayers(D+'reef/r.exr'); j=dict(t=t,mw=batch.cmat(),lens=c.data.lens,sensor=c.data.sensor_width,w=w,h=h); t1=time.time(); a,z=unmist(L); G=dn(L); o=comp(G,a,z,j,W_,t); print(t,'render',round(t1-t0,1),'comp',round(time.time()-t1,1),'sun',G['sun'].mean((0,1)).round(3),'sky',G['sky'].mean((0,1)).round(3),flush=True); ims.append(tone(o,1.0))
+            t0=time.time(); pose(t); L=rlayers(D+'reef/r.exr'); j=dict(t=t,mw=batch.cmat(),lens=c.data.lens,sensor=c.data.sensor_width,w=w,h=h); import json; json.dump(j,open(D+'reef/r.json','w')); t1=time.time(); a,z=unmist(L); G=dn(L); o=comp(G,a,z,j,W_,t); print(t,'render',round(t1-t0,1),'comp',round(time.time()-t1,1),'sun',G['sun'].mean((0,1)).round(3),'sky',G['sky'].mean((0,1)).round(3),flush=True); ims.append(tone(o,.92))
         save(np.concatenate(ims,1),D+'reef/'+(sys.argv[5] if len(sys.argv)>5 else 'shot.png'))

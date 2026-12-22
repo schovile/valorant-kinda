@@ -99,7 +99,10 @@ class Embers:
 def comp11(G,al,z,j,t,ng,fire,lum,sk,eb):
     bl,f=env11(t); h=heat11(t)*(1+.05*math.sin(23*t)+.04*math.sin(41*t+1)); nest=np.array(j['nest']); org=nest+np.array([0,0,.004]); k=(t-3.30)*24; q=np.zeros(2)
     if k>0: m_=lum[40:].mean(0); i=min(max(k-.5,0),len(lum)-1.001); a=int(i); q=(lum[a]*(1-i+a)+lum[a+1]*(i-a))/m_; q=np.array([q[0]*.85+.15*float(sm(3.45,3.9,t)),min(q[1],2.2)])
-    o=G['moon']*np.array([.92,1.,1.1])+G['ember']*h*(1-.55*f)+G['fireA']*q[0]*.78+G['fireB']*q[1]*.70; o=(o+(1-al)*ng.draw(j,W0,H0,t)).astype('f4'); zz=np.where(al[...,0]<.5,90.,z)
+    M=G['moon']*np.array([.92,1.,1.1])*(2.0-.85*f); nx,ny,nz,_,nf=pix(nest[None],j,W0,H0); Y,X=np.mgrid[0:H0,0:W0].astype('f4'); dx,dy=(X-nx)*nz/nf,(Y-ny)*nz/nf
+    w=np.maximum(sm(-.035,-.015,dx)*sm(.018,.026,dy),sm(-.065,-.045,dx)*sm(.07,.085,dy))      # a sliver of moonlit palm between the fingers draws the eye: keep it in shade
+    M=M*(1-.92*w[...,None]); M=M/(1+np.maximum(M.max(-1,keepdims=True)-.35,0)/.9)
+    o=M+G['ember']*h*(1-.55*f)+G['fireA']*q[0]*.78+G['fireB']*q[1]*.70; o=(o+(1-al)*ng.draw(j,W0,H0,t)).astype('f4'); zz=np.where(al[...,0]<.5,90.,z)
     if sk is not None: e=np.array([1,.32,.07])*.00135*h*(1-.6*f); L2=np.array([1,.46,.16])*.0052*q.mean(); r=smokeimg(vol(sk,t*24),j,org+[0,-.14,0],.0046,W0,H0,zz,[org+[0,0,.005],org+[0,0,.09]],[e,L2],[.022,.05],np.array([.0070,.0105,.0180])*1.1,34.); o=o*(1-r[...,3:])+r[...,:3]
     if k>0: r=flameimg(vol(fire,k),j,org+[0,0,-.006],.0031,W0,H0,np.minimum(zz+.018,90),110.,2.1,2); o=o*(1-r[...,3:]*.35)+r[...,:3]
     eb.draw(o,zz,j,t,org); return bloom(o,.060)

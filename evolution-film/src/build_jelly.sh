@@ -1,0 +1,1 @@
+cd "$(dirname "$0")" && mamba/envs/tools/bin/ispc jelly.ispc -O3 --opt=fast-math --target=avx512spr-x16 --pic -o jelly.o -h jelly_ispc.h 2>&1 | grep -A6 -E "Error" | head -60; g++ -shared -o libjelly.so jelly.o

@@ -1,0 +1,1 @@
+cd "$(dirname "$0")" && mamba/envs/tools/bin/ispc sea.ispc -O3 --opt=fast-math --target=avx512spr-x16 --pic -o sea.o -h sea_ispc.h 2>&1 | grep -A6 -E "Error" | head -40; g++ -shared -o libsea.so sea.o

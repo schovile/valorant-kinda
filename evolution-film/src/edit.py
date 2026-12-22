@@ -58,9 +58,9 @@ def zoomv(a,o,z,al,li,amt):
                 b=((a[j,i,c]*(1-fx)+a[j,i+1,c]*fx)*(1-fy)+(a[j+1,i,c]*(1-fx)+a[j+1,i+1,c]*fx)*fy)/65535.; t=(.885,.925,.965)[c]*L; t=t/(1+max(t-.9,0.)*1.2); o[y,x,c]=math.sqrt(b*b*(1-A)+t*t*A)
 def credits_plate():
     from PIL import Image, ImageDraw, ImageFont
-    im=Image.new('RGB',(W,H)); d=ImageDraw.Draw(im); F=lambda s:ImageFont.truetype(next(p for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf','/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf') if os.path.exists(p)),s)
-    L=['Earth: Himawari-9 (JMA/NOAA open data) \u00b7 contains modified Copernicus Sentinel data 2026','Milky Way: ESA/Gaia/DPAC star counts','Animal scans: Google Scanned Objects (CC BY 4.0), re-rigged and re-shaded \u00b7 human base mesh: MakeHuman (CC0)','Plants and rocks: Infinigen \u00b7 rendered with Blender Cycles and custom renderers']
-    for i,l in enumerate(L): f=F(21); w=d.textlength(l,font=f); d.text(((W-w)/2,H/2-66+i*37),l,font=f,fill=(150,150,150))
+    im=Image.new('RGB',(W,H)); d=ImageDraw.Draw(im); F=lambda s:ImageFont.truetype(next(p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts/Figtree-Regular.ttf'),'/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf','/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf') if os.path.exists(p)),s)
+    L=['Earth: Himawari-9 (JMA/NOAA open data) \u00b7 contains modified Copernicus Sentinel data 2026','Milky Way: ESA/Gaia/DPAC star counts','Animal scans: Google Scanned Objects (CC BY 4.0), re-rigged and re-shaded','Human base mesh: MakeHuman (CC0) \u00b7 plants and rocks: Infinigen (BSD-3)','Rendered with Blender Cycles and custom renderers']
+    for i,l in enumerate(L): f=F(26); w=d.textlength(l,font=f); d.text(((W-w)/2,H/2-110+i*46),l,font=f,fill=(172,168,160))
     return np.asarray(im).astype('u2')*257
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(max((x-a)/(b-a),0),1))
 def main(out,names=None,first=0,last=None,crf=14,cred=True):

@@ -30,7 +30,9 @@ Everything is computed. No footage and no AI image or video generator was used.
 
 - Ocean, clouds, underwater light, cells and jellyfish use purpose-written ray marchers (ISPC).
 - Animals, plants and people are path traced with Blender Cycles at 12 fps. Each frame also stores
-  how far every point moves, so noise can be averaged along the motion and the frames in between can be computed.
+  how far every point moves, so noise can be averaged along the motion and the frames in between can be computed
+  (`interp.py`, `warp.py`). Moments that move too fast for that are rendered as true half-steps
+  (`halflist.py` finds them, `halfstep.sh` renders them).
 - Fire and smoke come from a 3D gas simulation. The light they throw is rendered separately per source,
   so it can flicker at the full frame rate.
 - The soundtrack is synthesized from scratch.

@@ -6,9 +6,15 @@ python mammoth.py go 1280x720 7 0 58 4 > out/s09r.log 2>&1
 python fireshots.py go10 1280x720 6 0 62 4 > out/s10r.log 2>&1
 python halflist.py s10 15 > out/s10half.txt 2>&1; HALF=out/s10/half.txt python fireshots.py go10 1280x720 6 0 62 4 > out/s10h.log 2>&1
 python fireshots.py go11 1920x1080 5 0 77 4 > out/s11r.log 2>&1
+./halfstep.sh s11 60 python fireshots.py go11 1920x1080 5 0 77 4 > out/s11h.log 2>&1
 python rexshot.py go 1280x720 6 0 92 4 > out/s08b.log 2>&1
+./halfstep.sh s08b 40 python rexshot.py go 1280x720 6 0 92 4 > out/s08bh.log 2>&1
 python herd.py go 1280x720 6 0 68 4 > out/s08a.log 2>&1
+./halfstep.sh s08a 40 python herd.py go 1280x720 6 0 68 4 > out/s08ah.log 2>&1
 python camp.py go12 1920x1080 5 0 53 4 6 > out/s12r.log 2>&1
 python rexclose.py go 1280x720 6 0 44 4 > out/s08c.log 2>&1
+./halfstep.sh s08c 40 python rexclose.py go 1280x720 6 0 44 4 > out/s08ch.log 2>&1
 python reefshot.py go 1280x720 8 0 86 4 > out/s06r.log 2>&1
+./halfstep.sh s06 40 python reefshot.py go 1280x720 8 0 86 4 > out/s06h.log 2>&1
 python tetra.py go 1280x720 7 0 62 4 > out/s07r.log 2>&1
+./halfstep.sh s07 40 python tetra.py go 1280x720 7 0 62 4 > out/s07h.log 2>&1

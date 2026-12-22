@@ -153,10 +153,12 @@ def shutter(A,z,f,s,n=9,lim=2.4):
     A,z,f=_c(A),_c(z),_c(f); m=np.hypot(f[...,0],f[...,1])*abs(s); wt=speed(m,4,8); soft=mblur(A,f,s)
     if wt.max()==0: return soft
     g=m>1.
-    n=int(np.clip(np.percentile(m[g],99.5)/1.6,4,44)); r=int(min(m.max()/2,240))+3; ys,xs=np.where(g.any(1))[0],np.where(g.any(0))[0]; h,w=z.shape; y0,y1,x0,x1=max(ys[0]-r,0),min(ys[-1]+r+1,h),max(xs[0]-r,0),min(xs[-1]+r+1,w); a,d,e=_c(A[y0:y1,x0:x1]),_c(z[y0:y1,x0:x1]),_c(f[y0:y1,x0:x1]); o=np.zeros_like(a)
+    n=int(np.clip(np.percentile(m[g],99.5)/1.6,4,44)); r=int(min(m.max()/2,240))+3; ys,xs=np.where(g.any(1))[0],np.where(g.any(0))[0]; h,w=z.shape; y0,y1,x0,x1=max(ys[0]-r,0),min(ys[-1]+r+1,h),max(xs[0]-r,0),min(xs[-1]+r+1,w); a,d,e=A[y0:y1,x0:x1],z[y0:y1,x0:x1],f[y0:y1,x0:x1]
+    # what stands at the frame edge goes on outside it: repeat the outermost pixels, so that nothing opens up when it moves in
+    rim=lambda q:min(int(q.max()/2)+4,150) if q.max()>1 else 0; pt,pb,pl,pr=(rim(m[0]) if y0==0 else 0),(rim(m[-1]) if y1==h else 0),(rim(m[:,0]) if x0==0 else 0),(rim(m[:,-1]) if x1==w else 0); H_,W_=d.shape; pad=lambda q:_c(np.pad(q,((pt,pb),(pl,pr))+((0,0),)*(q.ndim-2),mode='edge')); a,d,e=pad(a),pad(d),pad(e); o=np.zeros_like(a)
     def one(i): c,zc=carry(a,d,e,((i+.5)/n-.5)*s,lim); zc[0]=np.minimum(zc[0],1e8); fill(c,zc,60); k=zc>BIG*.5; c[k]=a[k]; return c
     for c in _P.map(one,range(n)): o+=c
-    u,b,l,r_=2*(y0>0),hh_(y1,h),2*(x0>0),hh_(x1,w); o=o/n; out=A.copy(); out[y0+u:y1-b,x0+l:x1-r_]=o[u:len(o)-b,l:o.shape[1]-r_]; return soft*(1-wt[...,None])+out*wt[...,None]
+    u,b,l,r_=2*(y0>0),hh_(y1,h),2*(x0>0),hh_(x1,w); o=o[pt:pt+H_,pl:pl+W_]/n; out=A.copy(); out[y0+u:y1-b,x0+l:x1-r_]=o[u:len(o)-b,l:o.shape[1]-r_]; return soft*(1-wt[...,None])+out*wt[...,None]
 class Frame:
     """one rendered moment: picture layers A, geometry depth g, motion to the neighbours fp / fn, camera record j"""
     def __init__(s,A,j,f,step=1.): s.A=_c(A); s.j=j; s.g,s.fp,s.fn=f; s.step=step

@@ -40,6 +40,8 @@ Everything is computed. No footage and no AI image or video generator was used.
 - Fire and smoke come from a 3D gas simulation. The light they throw is rendered separately per source,
   so it can flicker at the full frame rate.
 - The soundtrack is synthesized from scratch.
+- `narrate.py` adds the optional English narration (Kokoro text to speech, voice Michael): it holds the script with its times,
+  lowers the film sound under each line, and writes subtitles. The picture is copied unchanged when the sound is swapped.
 
 ## Rebuilding
 
